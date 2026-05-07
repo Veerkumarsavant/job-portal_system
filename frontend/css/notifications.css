@@ -1,0 +1,198 @@
+
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", sans-serif;
+  background: #f4f6f9;
+}
+
+
+
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  padding: 12px 20px;
+
+  background: #ffffff;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.navbar h2 {
+  margin: 0;
+}
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+
+
+.notification-badge {
+  background: #e63946;
+  color: white;
+  padding: 4px 8px;
+  border-radius: 20px;
+  font-size: 12px;
+}
+
+
+#markAllBtn {
+  padding: 6px 10px;
+  border: none;
+  background: #0073b1;
+  color: white;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+#markAllBtn:hover {
+  background: #005f8d;
+}
+
+
+
+.notifications-container {
+  max-width: 700px;
+  margin: 20px auto;
+  padding: 10px;
+}
+
+
+.notif {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  background: #ffffff;
+  padding: 12px 15px;
+  margin-bottom: 10px;
+
+  border-radius: 10px;
+  border: 1px solid #e5e5e5;
+
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.notif:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+}
+
+
+
+.notif.unread {
+  border-left: 5px solid #0073b1;
+  background: #eef6fb;
+}
+
+
+
+.content {
+  flex: 1;
+  font-size: 14px;
+  color: #333;
+}
+
+
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.actions button {
+  border: none;
+  background: #f1f1f1;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.actions button:hover {
+  background: #ddd;
+}
+
+
+.empty-state {
+  text-align: center;
+  color: #888;
+  margin-top: 50px;
+  font-size: 16px;
+}
+
+
+
+.loading {
+  text-align: center;
+  margin-top: 20px;
+  color: #555;
+}
+
+
+
+.toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+
+  background: #333;
+  color: white;
+
+  padding: 10px 15px;
+  border-radius: 6px;
+
+  animation: fadeIn 0.3s ease;
+}
+
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
+
+
+.notif-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+
+
+.notif-avatar {
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid #ddd;
+}
+
+
+
+.notif-text {
+  font-size: 14px;
+  color: #333;
+}
+
+.notif-text strong {
+  color: #000;
+}
+
+.notif-text span {
+  color: #555;
+}

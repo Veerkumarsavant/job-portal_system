@@ -1,0 +1,331 @@
+const mongoose = require("mongoose");
+const Connection = require("../models/Connection");
+const User = require("../models/User");
+const { createNotification } = require("../services/notificationService");
+
+const sendRequest = async (req, res) => {
+  try {
+    const senderId = req.user._id;
+    const receiverId = req.params.id;
+
+    if (!mongoose.Types.ObjectId.isValid(receiverId)) {
+      return res.status(400).json({ message: "Invalid user ID" });
+    }
+
+    if (receiverId === senderId.toString()) {
+      return res.status(400).json({ message: "Cannot connect with yourself" });
+    }
+
+    const receiver = await User.findById(receiverId)
+      .select("name headline avatar")
+      .lean();
+
+    if (!receiver) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    // ✅ SORT participants (critical)
+    const participants = [senderId, receiverId]
+      .map(id => id.toString())
+      .sort()
+      .map(id => new mongoose.Types.ObjectId(id));
+
+    // ✅ Prevent duplicate (race-safe)
+    const existing = await Connection.findOne({ participants });
+    if (existing) {
+      return res.status(400).json({
+        message: "Connection already exists or pending"
+      });
+    }
+
+    const connection = await Connection.create({
+      sender: senderId,
+      receiver: receiverId,
+      participants,
+      status: "pending"
+    });
+
+    const io = req.app.get("io");
+
+    const payload = {
+      _id: connection._id,
+      sender: {
+        _id: senderId,
+        name: req.user.name,
+        headline: req.user.headline,
+        avatar: req.user.avatar
+      }
+    };
+
+    // ✅ Emit to BOTH users
+    io.to(receiverId.toString()).emit("connectionRequest", payload);
+    io.to(senderId.toString()).emit("connectionRequestSent", payload);
+
+    await createNotification({
+      io,
+      recipient: receiverId,
+      sender: senderId,
+      type: "connection_request",
+      message: `${req.user.name} sent you a connection request`
+    });
+
+    res.json(connection);
+
+  } catch (err) {
+    console.error(err);
+
+    if (err.code === 11000) {
+      return res.status(400).json({
+        message: "Connection already exists"
+      });
+    }
+
+    res.status(500).json({ message: "Connection request failed" });
+  }
+};
+
+const acceptRequest = async (req, res) => {
+  try {
+    const userId = req.user._id;
+
+    const connection = await Connection.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        receiver: userId,
+        status: "pending"
+      },
+      { $set: { status: "accepted" } },
+      { new: true }
+    );
+
+    if (!connection) {
+      return res.status(400).json({
+        message: "Already processed or not authorized"
+      });
+    }
+
+    // ✅ Update both users
+    await Promise.all([
+      User.findByIdAndUpdate(connection.sender, {
+        $addToSet: { connections: connection.receiver }
+      }),
+      User.findByIdAndUpdate(connection.receiver, {
+        $addToSet: { connections: connection.sender }
+      })
+    ]);
+
+    // 🔍 DEBUG (very important)
+    const sender = await User.findById(connection.sender).lean();
+    const receiver = await User.findById(connection.receiver).lean();
+
+    console.log("✅ Sender connections:", sender.connections);
+    console.log("✅ Receiver connections:", receiver.connections);
+
+    const io = req.app.get("io");
+
+    const payload = { _id: connection._id };
+
+    io.to(connection.sender.toString()).emit("connectionAccepted", payload);
+    io.to(connection.receiver.toString()).emit("connectionAccepted", payload);
+
+    await createNotification({
+      io,
+      recipient: connection.sender,
+      sender: userId,
+      type: "connection_accepted",
+      message: `${req.user.name} accepted your connection request`
+    });
+
+    res.json({ message: "Connection accepted" });
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Accept request failed" });
+  }
+};
+
+/* ================= REJECT REQUEST ================= */
+const rejectRequest = async (req, res) => {
+  try {
+    const userId = req.user._id;
+
+    const connection = await Connection.findOneAndDelete({
+      _id: req.params.id,
+      receiver: userId,
+      status: "pending"
+    });
+
+    if (!connection) {
+      return res.status(400).json({
+        message: "Already processed or not authorized"
+      });
+    }
+
+    const io = req.app.get("io");
+
+    const payload = { _id: connection._id };
+
+    io.to(connection.sender.toString()).emit("connectionRejected", payload);
+    io.to(connection.receiver.toString()).emit("connectionRejected", payload);
+
+    res.json({ message: "Request rejected" });
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Reject request failed" });
+  }
+};
+
+/* ================= GET REQUESTS ================= */
+const getRequests = async (req, res) => {
+  try {
+    const userId = req.user._id;
+
+    // ✅ optimized query
+    const requests = await Connection.find({
+      receiver: userId,
+      status: "pending"
+    })
+      .populate("sender", "name headline avatar")
+      .lean();
+
+    res.json(requests);
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load requests" });
+  }
+};
+
+/* ================= SUGGESTIONS ================= */
+const getPeopleYouMayKnow = async (req, res) => {
+  try {
+    const userId = req.user._id;
+
+    const currentUser = await User.findById(userId)
+      .select("connections")
+      .lean();
+
+    if (!currentUser) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const pending = await Connection.find({
+      participants: userId,
+      status: "pending"
+    })
+      .select("sender receiver")
+      .lean();
+
+    const excludedIds = new Set([
+      userId.toString(),
+      ...(currentUser.connections || []).map(id => id.toString()),
+      ...pending.map(c =>
+        c.sender.toString() === userId.toString()
+          ? c.receiver.toString()
+          : c.sender.toString()
+      )
+    ]);
+
+    const excludedObjectIds = [...excludedIds].map(
+      id => new mongoose.Types.ObjectId(id)
+    );
+
+    const suggestions = await User.aggregate([
+      { $match: { _id: { $nin: excludedObjectIds } } },
+      {
+        $addFields: {
+          mutualConnections: {
+            $setIntersection: [
+              "$connections",
+              currentUser.connections || []
+            ]
+          }
+        }
+      },
+      { $addFields: { mutualCount: { $size: "$mutualConnections" } } },
+      { $sort: { mutualCount: -1, createdAt: -1 } },
+      {
+        $project: {
+          name: 1,
+          avatar: 1,
+          headline: 1,
+          mutualCount: 1
+        }
+      },
+      { $limit: 10 }
+    ]);
+
+    res.json(suggestions);
+
+  } catch (err) {
+    console.error("Suggestion error:", err);
+    res.status(500).json({ message: "Suggestion error" });
+  }
+};
+
+/* ================= MUTUAL CONNECTIONS ================= */
+const getMutualConnections = async (req, res) => {
+  try {
+    const targetId = req.params.id;
+    const userId = req.user._id;
+
+    const [currentUser, targetUser] = await Promise.all([
+      User.findById(userId).select("connections").lean(),
+      User.findById(targetId).select("connections").lean()
+    ]);
+
+    if (!currentUser || !targetUser) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const currentSet = new Set(
+      currentUser.connections.map(id => id.toString())
+    );
+
+    const mutualIds = targetUser.connections.filter(id =>
+      currentSet.has(id.toString())
+    );
+
+    const mutualUsers = await User.find({
+      _id: { $in: mutualIds }
+    }).select("name avatar headline");
+
+    res.json(mutualUsers);
+
+  } catch (err) {
+    console.error("Mutual connection error:", err);
+    res.status(500).json({ message: "Mutual connection error" });
+  }
+};
+
+
+const getConnections = async (req, res) => {
+  try {
+    const userId = req.user._id;
+
+    const user = await User.findById(userId)
+      .populate("connections", "name avatar headline")
+      .lean();
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    return res.json(user.connections || []);
+
+  } catch (err) {
+    console.error("Get connections error:", err);
+    res.status(500).json({ message: "Failed to load connections" });
+  }
+};
+
+module.exports = {
+  sendRequest,
+  acceptRequest,
+  rejectRequest,
+  getRequests,
+  getPeopleYouMayKnow,
+  getMutualConnections,
+  getConnections
+};

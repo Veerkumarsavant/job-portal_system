@@ -1,0 +1,64 @@
+body {
+  background: #f3f2ef;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+
+.auth-container {
+  width: 380px;
+  background: white;
+  padding: 35px;
+  border-radius: 8px;
+  box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+}
+
+.auth-container h2 {
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.auth-container input {
+  width: 100%;
+  padding: 10px;
+  margin-bottom: 12px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+}
+
+.auth-container button {
+  width: 100%;
+  padding: 10px;
+  background: #0a66c2;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.auth-container button:hover {
+  background: #004182;
+}
+
+.oauth {
+  margin-top: 15px;
+}
+
+.google-btn {
+  background: #db4437;
+}
+
+.linkedin-btn {
+  background: #0077b5;
+}
+
+.error {
+  color: red;
+  margin-top: 10px;
+}
+
+.auth-container a {
+  color: #0a66c2;
+  text-decoration: none;
+}

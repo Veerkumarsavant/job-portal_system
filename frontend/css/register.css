@@ -1,0 +1,177 @@
+
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:Arial, Helvetica, sans-serif;
+}
+
+body{
+  background:#f3f2ef;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  min-height:100vh;
+}
+
+.auth-wrapper{
+  width:100%;
+  max-width:420px;
+  padding:20px;
+}
+
+.auth-card{
+  background:white;
+  padding:35px;
+  border-radius:12px;
+  box-shadow:0 4px 20px rgba(0,0,0,0.08);
+  display:flex;
+  flex-direction:column;
+  gap:18px;
+}
+
+
+.auth-card h2{
+  text-align:center;
+  color:#222;
+}
+
+.auth-subtitle{
+  text-align:center;
+  font-size:14px;
+  color:#666;
+}
+
+
+.form-group{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+
+
+input, select{
+  padding:10px;
+  border:1px solid #ccc;
+  border-radius:6px;
+  font-size:14px;
+  outline:none;
+  transition:0.2s;
+}
+
+input:focus, select:focus{
+  border-color:#0a66c2;
+  box-shadow:0 0 0 2px rgba(10,102,194,0.1);
+}
+
+
+.strength-container{
+  width:100%;
+  height:8px;
+  background:#eee;
+  border-radius:10px;
+  margin-top:10px;
+  overflow:hidden;
+}
+
+#strengthBar{
+  height:100%;
+  width:0%;
+  transition:all .3s ease;
+}
+
+.weak{ background:#ff4d4d; }
+.medium{ background:#ffa500; }
+.strong{ background:#2ecc71; }
+
+#strengthText{
+  font-size:13px;
+  margin-top:6px;
+  color:#555;
+}
+
+.password-rules{
+  font-size:13px;
+  margin-top:10px;
+  padding-left:18px;
+  color:#555;
+}
+
+.password-rules li{
+  margin-bottom:4px;
+}
+
+
+.error-msg{
+  color:#d93025;
+  font-size:13px;
+  text-align:center;
+  min-height:18px;
+}
+
+
+#registerBtn{
+  padding:12px;
+  border:none;
+  border-radius:6px;
+  background:#0a66c2;
+  color:white;
+  font-size:15px;
+  cursor:pointer;
+  transition:0.2s;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:8px;
+}
+
+#registerBtn:hover{
+  background:#004182;
+}
+
+#registerBtn:active{
+  transform:scale(0.98);
+}
+
+#registerBtn:disabled{
+  opacity:0.7;
+  cursor:not-allowed;
+}
+
+.spinner{
+  width:16px;
+  height:16px;
+  border:2px solid white;
+  border-top:2px solid transparent;
+  border-radius:50%;
+  animation:spin 0.6s linear infinite;
+}
+
+.hidden{
+  display:none;
+}
+
+@keyframes spin{
+  from{ transform:rotate(0deg); }
+  to{ transform:rotate(360deg); }
+}
+
+.auth-footer{
+  text-align:center;
+  font-size:14px;
+}
+
+.auth-footer a{
+  color:#0a66c2;
+  text-decoration:none;
+}
+
+.auth-footer a:hover{
+  text-decoration:underline;
+}
+
+@media (max-width:500px){
+  .auth-card{
+    padding:25px;
+  }
+}

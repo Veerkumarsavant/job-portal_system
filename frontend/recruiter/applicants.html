@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Applicants</title>
+
+<style>
+body { font-family: Arial; background:#f4f6f8; margin:0; }
+.container { width:90%; margin:auto; padding:20px; }
+
+.search-box input {
+  padding:8px; width:250px; border-radius:6px; border:1px solid #ccc;
+}
+
+.filters button {
+  margin-right:8px; padding:6px 12px;
+  border:none; border-radius:6px; cursor:pointer;
+  background:#e0e0e0;
+}
+
+.card {
+  background:white; padding:15px; margin-bottom:12px;
+  border-radius:10px; display:flex; justify-content:space-between;
+  align-items:center; box-shadow:0 2px 8px rgba(0,0,0,0.05);
+}
+
+.status { font-size:12px; padding:4px 8px; border-radius:6px; }
+
+.applied { background:#e9ecef; }
+.accepted { background:#d4edda; color:#155724; }
+.rejected { background:#f8d7da; color:#721c24; }
+
+.rank {
+  background:#0a66c2; color:white;
+  padding:2px 6px; border-radius:6px;
+  font-size:11px; margin-left:5px;
+}
+
+.shortlist { background:#28a745; color:white; }
+.reject { background:#dc3545; color:white; }
+
+button {
+  cursor:pointer; border:none;
+  padding:6px 10px; border-radius:5px;
+}
+
+button:disabled { opacity:0.6; }
+
+.loader {
+  text-align:center;
+  padding:20px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <h2>Applicants</h2>
+
+  <div class="search-box">
+    <input id="searchInput" placeholder="Search..." />
+  </div>
+
+  <div class="filters">
+    <button onclick="setFilter('all')">All</button>
+    <button onclick="setFilter('accepted')">Accepted</button>
+    <button onclick="setFilter('rejected')">Rejected</button>
+  </div>
+
+  <div id="applicantsContainer" class="loader">Loading...</div>
+</div>
+
+<script>
+let currentFilter = "all";
+let allApplicants = [];
+let debounceTimer;
+
+/* ================= SECURITY ================= */
+
+function escapeHTML(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function safeURL(url) {
+  try {
+    return new URL(url, window.location.origin).href;
+  } catch {
+    return "#";
+  }
+}
+
+/* ================= INIT ================= */
+
+document.addEventListener("DOMContentLoaded", () => {
+  const token = localStorage.getItem("accessToken");
+
+  if (!token) {
+    location.href = "/auth/login.html";
+    return;
+  }
+
+  setupSearch();
+  loadApplicants();
+});
+
+/* ================= SEARCH ================= */
+
+function setupSearch() {
+  const input = document.getElementById("searchInput");
+
+  input.addEventListener("input", () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(renderApplicants, 300);
+  });
+}
+
+/* ================= FILTER ================= */
+
+function setFilter(filter) {
+  currentFilter = filter;
+  renderApplicants();
+}
+
+/* ================= LOAD ================= */
+
+async function loadApplicants() {
+  const container = document.getElementById("applicantsContainer");
+  const token = localStorage.getItem("accessToken");
+
+  try {
+    container.innerHTML = "Loading...";
+
+    const res = await fetch("/api/applications/recruiter", {
+      headers: { Authorization: "Bearer " + token }
+    });
+
+    if (res.status === 401) {
+      location.href = "/auth/login.html";
+      return;
+    }
+
+    if (!res.ok) throw new Error("API failed");
+
+    const result = await res.json();
+    allApplicants = result?.data || [];
+
+    renderApplicants();
+
+  } catch (err) {
+    console.error(err);
+    container.innerHTML = "<p>Error loading applications</p>";
+  }
+}
+
+/* ================= RENDER ================= */
+
+function renderApplicants() {
+  const container = document.getElementById("applicantsContainer");
+  const search = document.getElementById("searchInput").value.toLowerCase();
+
+  if (!allApplicants.length) {
+    container.innerHTML = "<p>No applications yet</p>";
+    return;
+  }
+
+  const filtered = allApplicants
+    .filter(app => {
+      if (currentFilter !== "all" && app.status !== currentFilter) return false;
+      return (app.applicant?.name || "").toLowerCase().includes(search);
+    });
+
+  if (!filtered.length) {
+    container.innerHTML = "<p>No matching candidates</p>";
+    return;
+  }
+
+  container.innerHTML = "";
+
+  filtered
+    .map(app => ({
+      ...app,
+      score: app.status === "accepted" ? 3 :
+             app.status === "applied" ? 2 : 1
+    }))
+    .sort((a, b) => b.score - a.score)
+    .forEach(app => {
+
+      const user = app.applicant || {};
+
+      const statusClass =
+        app.status === "accepted" ? "accepted" :
+        app.status === "rejected" ? "rejected" : "applied";
+
+      const div = document.createElement("div");
+      div.className = "card";
+
+      div.innerHTML = `
+        <div>
+          <h3>
+            ${escapeHTML(user.name || "No Name")}
+            <span class="rank">Rank ${app.score}</span>
+          </h3>
+          <p>${escapeHTML(user.email || "")}</p>
+          <span class="status ${statusClass}">
+            ${escapeHTML(app.status)}
+          </span>
+          <p>
+            ${
+              app.resume
+                ? `<a href="${safeURL(app.resume)}" target="_blank" rel="noopener noreferrer">View Resume</a>`
+                : "No Resume"
+            }
+          </p>
+        </div>
+
+        <div>
+          <button class="shortlist">Accept</button>
+          <button class="reject">Reject</button>
+        </div>
+      `;
+
+      const acceptBtn = div.querySelector(".shortlist");
+      const rejectBtn = div.querySelector(".reject");
+
+      if (app.status !== "applied") {
+        acceptBtn.disabled = true;
+        rejectBtn.disabled = true;
+      }
+
+      acceptBtn.onclick = () => updateStatus(app._id, "accepted", div);
+      rejectBtn.onclick = () => updateStatus(app._id, "rejected", div);
+
+      container.appendChild(div);
+    });
+}
+
+/* ================= UPDATE ================= */
+
+async function updateStatus(id, status, cardEl) {
+  const token = localStorage.getItem("accessToken");
+
+  try {
+    cardEl.style.opacity = "0.5";
+
+    const res = await fetch(`/api/applications/${id}/status`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token
+      },
+      body: JSON.stringify({ status })
+    });
+
+    if (res.status === 401) {
+      location.href = "/auth/login.html";
+      return;
+    }
+
+    if (!res.ok) throw new Error("Update failed");
+
+    const app = allApplicants.find(a => a._id === id);
+    if (app) app.status = status;
+
+    renderApplicants();
+
+  } catch (err) {
+    console.error(err);
+    alert("Failed to update status");
+    cardEl.style.opacity = "1";
+  }
+}
+</script>
+
+</body>
+</html>

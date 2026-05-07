@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Recruiter Profile</title>
+
+<style>
+:root {
+  --primary: #0a66c2;
+  --card: #ffffff;
+  --border: #e0e0e0;
+  --shadow: 0 4px 20px rgba(0,0,0,0.05);
+}
+
+body {
+  font-family: 'Segoe UI', sans-serif;
+  margin: 0;
+  background: linear-gradient(135deg, #eef3f8, #f8fafc);
+}
+
+.container {
+  max-width: 1100px;
+  margin: auto;
+  padding: 30px 20px;
+}
+
+.profile-header {
+  display: flex;
+  gap: 20px;
+  background: white;
+  padding: 25px;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.company-logo {
+  width: 90px;
+  height: 90px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.row { display: flex; gap: 10px; }
+
+input, textarea {
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+input:disabled {
+  border: none;
+  background: transparent;
+  font-weight: bold;
+}
+
+.actions-right {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+button {
+  padding: 10px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+}
+
+.edit-btn { background: var(--primary); color: white; }
+
+.card {
+  background: white;
+  padding: 20px;
+  margin-top: 20px;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.stats { display: flex; gap: 10px; }
+
+.stat-box {
+  flex: 1;
+  background: linear-gradient(135deg,#0a66c2,#4dabf7);
+  color: white;
+  padding: 20px;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.job-card {
+  border: 1px solid var(--border);
+  padding: 15px;
+  border-radius: 10px;
+  margin-top: 10px;
+}
+
+.actions { margin-top: 20px; display: flex; gap: 10px; }
+
+.post-btn { background: var(--primary); color: white; }
+.analytics-btn { background: gray; color: white; }
+
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: 10px; border-bottom: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="profile-header">
+  <img id="logoPreview" src="https://via.placeholder.com/90?text=Logo" class="company-logo"/>
+  <div style="flex:1">
+    <input id="companyName" disabled placeholder="Company Name"/>
+    <div class="row">
+      <input id="industry" disabled placeholder="Industry"/>
+      <input id="location" disabled placeholder="Location"/>
+    </div>
+    <input id="companyWebsite" disabled placeholder="Website"/>
+  </div>
+  <div class="actions-right">
+    <input type="file" id="logoInput" hidden/>
+    <button onclick="uploadLogo()">Upload Logo</button>
+    <button class="edit-btn" onclick="toggleEdit()" id="editBtn">Edit</button>
+  </div>
+</div>
+<div class="card">
+  <h2>About Company</h2>
+  <textarea id="aboutText" disabled></textarea>
+</div>
+<div class="card">
+  <h2>Application Stats</h2>
+  <div class="stats">
+    <div class="stat-box"><h3 id="totalApps">0</h3><p>Total</p></div>
+    <div class="stat-box"><h3 id="shortlisted">0</h3><p>Shortlisted</p></div>
+    <div class="stat-box"><h3 id="rejected">0</h3><p>Rejected</p></div>
+  </div>
+</div>
+<div class="card">
+  <h2>Active Jobs</h2>
+  <div id="jobsContainer">Loading...</div>
+</div>
+<div class="card">
+  <h2>Recent Applications</h2>
+  <table>
+    <thead>
+      <tr><th>Name</th><th>Job</th><th>Status</th><th>Resume</th></tr>
+    </thead>
+    <tbody id="applicationsTable"></tbody>
+  </table>
+</div>
+<div class="actions">
+  <button class="post-btn" onclick="goToPostJob()">+ Post Job</button>
+  <button class="analytics-btn" onclick="goToAnalytics()">View Analytics</button>
+  <a href="analytics.html">View Analytics</a>
+</div>
+</div>
+<script>
+const API_BASE = "http://localhost:5000";
+const token = localStorage.getItem("accessToken");
+if (!token) location.href = "/auth/login.html";
+const applicationsTable = document.getElementById("applicationsTable");
+let originalData = {};
+let edit = false;
+function goToPostJob(){ location.href="/recruiter/job-management.html"; }
+function goToAnalytics(){ location.href="/recruiter/analytics.html"; }
+async function apiFetch(url){
+  try{
+    const res = await fetch(url,{
+      headers:{ Authorization:"Bearer " + token }
+    });
+    if(res.status === 401){
+      localStorage.removeItem("accessToken");
+      location.href="/auth/login.html";
+      return null;
+    }
+    if(!res.ok) throw new Error();
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+async function loadProfile(){
+  const d = await apiFetch(`${API_BASE}/api/recruiter/profile`);
+  if(!d) return;
+  originalData = { ...d };
+  companyName.value = d.companyName || "";
+  industry.value = d.industry || "";
+  location.value = d.location || "";
+  companyWebsite.value = d.website || "";
+  aboutText.value = d.about || "";
+  logoPreview.src = d.logo
+    ? (d.logo.startsWith("http") ? d.logo : API_BASE + d.logo)
+    : "https://via.placeholder.com/90?text=Logo";
+}
+function toggleEdit(){
+  edit = !edit;
+  ["companyName","industry","location","companyWebsite","aboutText"]
+    .forEach(id=>document.getElementById(id).disabled=!edit);
+  editBtn.innerText = edit ? "Save" : "Edit";
+  if(!edit){
+    const changed =
+      companyName.value !== (originalData.companyName || "") ||
+      industry.value !== (originalData.industry || "") ||
+      location.value !== (originalData.location || "") ||
+      companyWebsite.value !== (originalData.website || "") ||
+      aboutText.value !== (originalData.about || "");
+    if(changed) updateProfile();
+  }
+}
+async function updateProfile(){
+  const res = await fetch(`${API_BASE}/api/recruiter/profile`,{
+    method:"PUT",
+    headers:{
+      "Content-Type":"application/json",
+      Authorization:"Bearer "+token
+    },
+    body:JSON.stringify({
+      companyName:companyName.value.trim(),
+      industry:industry.value.trim(),
+      location:location.value.trim(),
+      website:companyWebsite.value.trim(),
+      about:aboutText.value.trim()
+    })
+  });
+  const data = await res.json();
+  if(!res.ok){
+    alert(data.message || "Update failed");
+    return;
+  }
+  alert("Profile updated ✅");
+}
+
+function uploadLogo(){ logoInput.click(); }
+logoInput.onchange=async()=>{
+  const fd=new FormData();
+  fd.append("logo",logoInput.files[0]);
+  const res=await fetch(`${API_BASE}/api/recruiter/upload-logo`,{
+    method:"POST",
+    headers:{Authorization:"Bearer "+token},
+    body:fd
+  });
+  const d=await res.json();
+
+  logoPreview.src = d.logo
+    ? API_BASE + d.logo
+    : "https://via.placeholder.com/90?text=Logo";
+};
+
+async function loadStats(){
+  const d = await apiFetch(`${API_BASE}/api/recruiter/stats`);
+  if(!d) return;
+  totalApps.innerText=d.applicants||0;
+  shortlisted.innerText=d.interviews||0;
+  rejected.innerText=(d.applicants||0)-(d.interviews||0);
+}
+async function loadJobs(){
+  const jobs = await apiFetch(`${API_BASE}/api/jobs/my`);
+  if(!jobs) return;
+  jobsContainer.innerHTML = jobs.length
+    ? jobs.map(j=>`
+      <div class="job-card">
+        <h3>${j.title}</h3>
+        <p>${j.location} • ${j.salary}</p>
+        <button onclick="viewApplicants('${j._id}')">View Applicants</button>
+      </div>
+    `).join("")
+    : "No jobs posted";
+}
+function viewApplicants(id){
+  location.href=`/recruiter/applicants.html?jobId=${id}`;
+}
+async function loadApplications(){
+  applicationsTable.innerHTML="<tr><td colspan='4'>Loading...</td></tr>";
+  const res = await apiFetch(`${API_BASE}/api/applications/recruiter`);
+  const apps = Array.isArray(res) ? res : res?.data || [];
+  if(!apps || apps.length===0){
+    applicationsTable.innerHTML="<tr><td colspan='4'>No applications found</td></tr>";
+    return;
+  }
+  let html = "";
+  apps.forEach(a=>{
+    const resume = a.resume
+      ? (a.resume.startsWith("http") ? a.resume : API_BASE + a.resume)
+      : null;
+
+    html += `
+      <tr>
+        <td>${a.applicant?.name || "N/A"}</td>
+        <td>${a.job?.title || "N/A"}</td>
+        <td>${a.status || "Pending"}</td>
+        <td>${resume ? `<a href="${resume}" target="_blank">View</a>` : "No Resume"}</td>
+      </tr>
+    `;
+  });
+  applicationsTable.innerHTML = html;
+}
+loadProfile();
+loadStats();
+loadJobs();
+loadApplications();
+</script>
+
+</body>
+</html>

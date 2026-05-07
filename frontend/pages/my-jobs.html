@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>My Applications</title>
+  <link rel="stylesheet" href="../css/my-application.css">
+</head>
+<body>
+<h2>My Job Applications</h2>
+<div id="applications"></div>
+<script>
+async function loadApplications() {
+  try {
+    const token = localStorage.getItem("accessToken");
+    if (!token) {
+      window.location.href = "/auth/login.html";
+      return;
+    }
+    let res = await fetch("/api/applications/my-applications", {
+      headers: {
+        Authorization: "Bearer " + token
+      }
+    });
+    if (res.status === 401) {
+      const refreshRes = await fetch("/api/auth/refresh", {
+        method: "POST",
+        credentials: "include"
+      });
+      if (refreshRes.ok) {
+        const data = await refreshRes.json();
+        localStorage.setItem("accessToken", data.accessToken);
+        res = await fetch("/api/applications/my-applications", {
+          headers: {
+            Authorization: "Bearer " + data.accessToken
+          }
+        });
+      } else {
+        window.location.href = "/auth/login.html";
+        return;
+      }
+    }
+    if (!res.ok) throw new Error("Failed to fetch applications");
+    const apps = await res.json();
+    const container = document.getElementById("applications");
+    if (!apps.length) {
+      container.innerHTML = "<p>No applications yet</p>";
+      return;
+    }
+    let html = "";
+    apps.forEach(app => {
+      html += `
+        <div class="card">
+          <h3>${app.job?.title || "No title"}</h3>
+          <p><b>Company:</b> ${app.job?.company || "N/A"}</p>
+          <p><b>Location:</b> ${app.job?.location || "N/A"}</p>
+          <p><b>Status:</b> ${app.status}</p>
+        </div>
+      `;
+    });
+    container.innerHTML = html;
+  } catch (err) {
+    console.error(err);
+    document.getElementById("applications").innerHTML =
+      "<p>Failed to load applications ❌</p>";
+  }
+}
+loadApplications();
+</script>
+</body>
+</html>
