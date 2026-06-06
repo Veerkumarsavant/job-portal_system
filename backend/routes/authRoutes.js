@@ -33,7 +33,7 @@ router.get("/google/callback",
     }
     const token = jwt.sign(
       { id: req.user._id },
-      process.env.JWT_ACCESS_SECRET,
+      process.env.JWT_SECRET,
       { expiresIn: "1d" }
     );
     res.redirect(`/auth/success.html?token=${token}`);
@@ -79,6 +79,7 @@ router.post("/login",loginLimiter || ((req, res, next) => next()),authController
 router.post("/verify-otp", authController.verifyEmailOTP);
 router.post("/forgot-password", authController.forgotPassword);
 router.post("/reset-password", authController.resetPassword);
+router.post("/resend-otp", authController.resendOTP);
 //router.post("/2fa/verify-login", authController.verify2FALogin);
 router.post("/logout", (req, res) => {
   res.clearCookie("refreshToken");

@@ -1,18 +1,79 @@
 const User = require("../models/User");
 const Notification = require("../models/Notification");
+const ProfileView = require("../models/ProfileView");
+const notify = require("../utils/notify");
+
+const viewProfile = async (req, res) => {
+  try {
+
+    const profileUser = await User.findById(req.params.id);
+
+    if (!profileUser) {
+      return res.status(404).json({
+        message: "User not found"
+      });
+    }
+
+    
+    if (
+  req.user &&
+  profileUser._id.toString() !== req.user.id
+) {
+
+      const existingView = await ProfileView.findOne({
+        viewer: req.user.id,
+        profile: profileUser._id
+      });
+
+      if (!existingView) {
+
+        await ProfileView.create({
+          viewer: req.user.id,
+          profile: profileUser._id
+        });
+
+        await notify(req, {
+          recipient: profileUser._id,
+          sender: req.user.id,
+          type: "profile_view",
+          message: "viewed your profile",
+          link: `/user/profile.html?id=${req.user.id}`
+        });
+      }
+    }
+
+    res.json(profileUser);
+
+  } catch (err) {
+    console.error("VIEW PROFILE ERROR:", err.message);
+
+    res.status(500).json({
+      message: "Server error"
+    });
+  }
+};
 
 const trackProfileView = async (req, res) => {
   try {
+
     const profileId = req.params.id;
     const viewerId = req.user.id;
 
     if (profileId === viewerId) {
-      return res.json({ message: "Self view ignored" });
+      return res.json({
+        message: "Self view ignored"
+      });
     }
+
+    const alreadyVisited = await User.exists({
+      _id: profileId,
+      "visitors.user": viewerId
+    });
 
     const now = new Date();
 
-    const result = await User.updateOne(
+
+    await User.updateOne(
       { _id: profileId },
       [
         {
@@ -60,37 +121,67 @@ const trackProfileView = async (req, res) => {
       ]
     );
 
-    // detect new visitor
-    const isNewVisitor = result.modifiedCount > 0;
+    // Only notify first time
+    if (!alreadyVisited) {
 
-    let viewer = null;
-    if (isNewVisitor) {
-      viewer = await User.findById(viewerId)
+      await notify(req, {
+        recipient: profileId,
+        sender: viewerId,
+        type: "profile_view",
+        message: "viewed your profile",
+        link: `/user/profile.html?id=${viewerId}`
+      });
+
+      const viewer = await User.findById(viewerId)
         .select("name headline")
         .lean();
+
+      const io = req.app.get("io");
+
+      if (io && viewer) {
+        io.to(`profile_${profileId}`).emit("newVisitor", {
+          name: viewer.name,
+          headline: viewer.headline
+        });
+      }
     }
 
-    const io = req.app.get("io");
-
-    if (isNewVisitor && io && viewer) {
-      io.to(`profile_${profileId}`).emit("newVisitor", {
-        name: viewer.name,
-        headline: viewer.headline
-      });
-    }
-
-    res.json({ message: "Profile view recorded" });
+    res.json({
+      message: "Profile view recorded"
+    });
 
   } catch (err) {
+
     console.error("Track profile error:", err);
-    res.status(500).json({ message: err.message });
+
+    res.status(500).json({
+      message: err.message
+    });
+
   }
 };
 
 const getMe = async (req, res) => {
   try {
     const user = await User.findById(req.user.id)
-      .select("name email headline avatar connections visitors")
+      .select(`
+  name
+  email
+  headline
+  avatar
+  cover
+  resume
+  location
+  about
+  phone
+  address
+  connections
+  visitors
+  education
+  projects
+  certificates
+  skills
+`)
       .lean();
 
     if (!user) {
@@ -427,7 +518,7 @@ const uploadResume = async (req,res)=>{
  const user = await User.findById(req.user.id);
  if(!user) return res.status(404).json({message:"User not found"});
 
- user.resume = `resumes/${req.file.filename}`;
+ user.resume = `/resumes/${req.file.filename}`;
  await user.save();
 
  res.json({
@@ -452,6 +543,273 @@ const getAllUsers = async (req, res) => {
   }
 };
 
+const uploadAvatar = async (req, res) => {
+
+  try {
+
+    if (!req.file) {
+      return res.status(400).json({
+        message: "No file uploaded"
+      });
+    }
+
+    const user = await User.findById(
+      req.user.id
+    );
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found"
+      });
+    }
+
+    user.avatar =
+      `/uploads/avatars/${req.file.filename}`;
+
+    await user.save();
+
+    res.json({
+      avatar: user.avatar
+    });
+
+  } catch (err) {
+
+    console.error(
+      "Avatar upload error:",
+      err
+    );
+
+    res.status(500).json({
+      message: err.message
+    });
+  }
+};
+
+
+const updateEducation = async (req, res) => {
+
+  try {
+
+    const user = await User.findById(req.user.id);
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found"
+      });
+    }
+
+    const index = parseInt(req.params.index);
+
+    const { field, value } = req.body;
+
+    if (!user.education[index]) {
+      return res.status(404).json({
+        message: "Education not found"
+      });
+    }
+
+    user.education[index][field] = value;
+
+    await user.save();
+
+    res.json(user.education);
+
+  } catch (err) {
+
+    res.status(500).json({
+      message: err.message
+    });
+
+  }
+
+};
+
+const deleteEducation = async (req, res) => {
+
+  try {
+
+    const user = await User.findById(req.user.id);
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found"
+      });
+    }
+
+    user.education.splice(req.params.index, 1);
+
+    await user.save();
+
+    res.json(user.education);
+
+  } catch (err) {
+
+    res.status(500).json({
+      message: err.message
+    });
+
+  }
+
+};
+
+
+const updateProject = async (req, res) => {
+
+  try {
+
+    const user = await User.findById(req.user.id);
+
+    const index = parseInt(req.params.index);
+
+    const { field, value } = req.body;
+
+    if (!user.projects[index]) {
+      return res.status(404).json({
+        message: "Project not found"
+      });
+    }
+
+    user.projects[index][field] = value;
+
+    await user.save();
+
+    res.json(user.projects);
+
+  } catch (err) {
+
+    res.status(500).json({
+      message: err.message
+    });
+
+  }
+
+};
+
+const deleteProject = async (req, res) => {
+
+  try {
+
+    const user = await User.findById(req.user.id);
+
+    user.projects.splice(req.params.index, 1);
+
+    await user.save();
+
+    res.json(user.projects);
+
+  } catch (err) {
+
+    res.status(500).json({
+      message: err.message
+    });
+
+  }
+
+};
+
+
+const updateCertificate = async (req, res) => {
+
+  try {
+
+    const user = await User.findById(req.user.id);
+
+    const index = parseInt(req.params.index);
+
+    const { field, value } = req.body;
+
+    if (!user.certificates[index]) {
+      return res.status(404).json({
+        message: "Certificate not found"
+      });
+    }
+
+    user.certificates[index][field] = value;
+
+    await user.save();
+
+    res.json(user.certificates);
+
+  } catch (err) {
+
+    res.status(500).json({
+      message: err.message
+    });
+
+  }
+
+};
+
+const deleteCertificate = async (req, res) => {
+
+  try {
+
+    const user = await User.findById(req.user.id);
+
+    user.certificates.splice(req.params.index, 1);
+
+    await user.save();
+
+    res.json(user.certificates);
+
+  } catch (err) {
+
+    res.status(500).json({
+      message: err.message
+    });
+
+  }
+
+};
+
+
+const updateSkill = async (req, res) => {
+
+  try {
+
+    const user = await User.findById(req.user.id);
+
+    const index = parseInt(req.params.index);
+
+    const { value } = req.body;
+
+    if (!user.skills[index]) {
+      return res.status(404).json({
+        message: "Skill not found"
+      });
+    }
+
+    user.skills[index].name = value;
+
+    await user.save();
+
+    res.json(user.skills);
+
+  } catch (err) {
+
+    res.status(500).json({
+      message: err.message
+    });
+
+  }
+
+};
+
+const deleteSkill = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    user.skills.splice(req.params.index, 1);
+    await user.save();
+    res.json(user.skills);
+  } catch (err) {
+    res.status(500).json({
+      message: err.message
+    });
+
+  }
+
+};
+
 
 module.exports = {
  trackProfileView,
@@ -469,5 +827,15 @@ module.exports = {
  addSkill,
  uploadResume,
  getAllUsers,
- uploadCover
+ uploadCover,
+  updateEducation,
+  deleteEducation,
+  updateProject,
+  deleteProject,
+  updateCertificate,
+  deleteCertificate,
+  updateSkill,
+  deleteSkill,
+  viewProfile,
+  uploadAvatar
 };

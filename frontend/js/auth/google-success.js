@@ -9,11 +9,9 @@
   return;
  }
 
- /* SAVE TOKEN */
 
  localStorage.setItem("accessToken", token);
 
- /* OPTIONAL: FETCH USER */
 
  fetch("/api/auth/me",{
   headers:{
@@ -25,7 +23,6 @@
 
   localStorage.setItem("user", JSON.stringify(user));
 
-  /* REDIRECT */
 
   window.location.href = "/pages/feed.html";
 

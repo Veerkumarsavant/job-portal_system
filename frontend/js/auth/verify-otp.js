@@ -6,14 +6,14 @@ const resendBtn = document.getElementById("resendBtn");
 const timerEl = document.getElementById("timer");
 const msg = document.getElementById("msg");
 
-/* ================= EMAIL ================= */
+
 
 const params = new URLSearchParams(window.location.search);
 const email = params.get("email");
 
-if(!email){
- alert("Email missing");
- window.location.href = "/auth/register.html";
+if (!email) {
+  alert("Email missing");
+  window.location.href = "/auth/register.html";
 }
 
 /* ================= AUTO FOCUS ================= */
@@ -22,139 +22,134 @@ inputs[0].focus();
 
 inputs.forEach((input, index) => {
 
- input.addEventListener("input", (e) => {
+  input.addEventListener("input", (e) => {
 
-  if(e.target.value && index < inputs.length - 1){
-   inputs[index + 1].focus();
-  }
+    if (e.target.value && index < inputs.length - 1) {
+      inputs[index + 1].focus();
+    }
 
- });
+  });
 
- input.addEventListener("keydown", (e) => {
+  input.addEventListener("keydown", (e) => {
 
-  if(e.key === "Backspace" && !input.value && index > 0){
-   inputs[index - 1].focus();
-  }
+    if (e.key === "Backspace" && !input.value && index > 0) {
+      inputs[index - 1].focus();
+    }
 
- });
+  });
 
 });
 
-/* ================= PASTE SUPPORT ================= */
 
 inputs[0].addEventListener("paste", (e) => {
 
- const paste = e.clipboardData.getData("text").trim();
+  const paste = e.clipboardData.getData("text").trim();
 
- if(paste.length === 6){
-  inputs.forEach((input, i)=>{
-   input.value = paste[i];
-  });
- }
+  if (paste.length === 6) {
+    inputs.forEach((input, i) => {
+      input.value = paste[i];
+    });
+  }
 
 });
 
-/* ================= GET OTP ================= */
 
-function getOTP(){
- return Array.from(inputs).map(i => i.value).join("");
+function getOTP() {
+  return Array.from(inputs).map(i => i.value).join("");
 }
 
-/* ================= VERIFY ================= */
 
-verifyBtn.addEventListener("click", async ()=>{
+verifyBtn.addEventListener("click", async () => {
 
- const otp = getOTP();
+  const otp = getOTP();
 
- if(otp.length !== 6){
-  msg.className = "error";
-  msg.innerText = "Enter complete OTP";
-  return;
- }
+  if (otp.length !== 6) {
+    msg.className = "error";
+    msg.innerText = "Enter complete OTP";
+    return;
+  }
 
- verifyBtn.innerText = "Verifying...";
- verifyBtn.disabled = true;
+  verifyBtn.innerText = "Verifying...";
+  verifyBtn.disabled = true;
 
- try{
+  try {
 
-  const res = await fetch(`${API}/auth/verify-otp`,{
-   method:"POST",
-   headers:{ "Content-Type":"application/json" },
-   body: JSON.stringify({ email, otp })
-  });
+    const res = await fetch(`${API}/auth/verify-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, otp })
+    });
 
-  const data = await res.json();
+    const data = await res.json();
 
-  if(!res.ok) throw new Error(data.message);
+    if (!res.ok) throw new Error(data.message);
 
-  msg.className = "success";
-  msg.innerText = "Verified successfully";
+    msg.className = "success";
+    msg.innerText = "Verified successfully";
 
-  setTimeout(()=>{
-   window.location.href = "/auth/login.html";
-  },1200);
+    setTimeout(() => {
+      window.location.href = "/auth/login.html";
+    }, 1200);
 
- }catch(err){
+  } catch (err) {
 
-  msg.className = "error";
-  msg.innerText = err.message;
+    msg.className = "error";
+    msg.innerText = err.message;
 
- }finally{
-  verifyBtn.innerText = "Verify";
-  verifyBtn.disabled = false;
- }
+  } finally {
+    verifyBtn.innerText = "Verify";
+    verifyBtn.disabled = false;
+  }
 
 });
 
-/* ================= RESEND TIMER ================= */
 
 let timeLeft = 30;
 
-const timer = setInterval(()=>{
+const timer = setInterval(() => {
 
- timeLeft--;
+  timeLeft--;
 
- timerEl.innerText = `Resend in ${timeLeft}s`;
+  timerEl.innerText = `Resend in ${timeLeft}s`;
 
- if(timeLeft <= 0){
-  clearInterval(timer);
-  resendBtn.disabled = false;
-  timerEl.innerText = "You can resend OTP";
- }
+  if (timeLeft <= 0) {
+    clearInterval(timer);
+    resendBtn.disabled = false;
+    timerEl.innerText = "You can resend OTP";
+  }
 
-},1000);
+}, 1000);
 
-/* ================= RESEND ================= */
 
-resendBtn.addEventListener("click", async ()=>{
+resendBtn.addEventListener("click", async () => {
 
- resendBtn.disabled = true;
- timerEl.innerText = "Sending...";
+  resendBtn.disabled = true;
+  timerEl.innerText = "Sending...";
 
- try{
+  try {
 
-  const res = await fetch(`${API}/auth/resend-otp`,{
-   method:"POST",
-   headers:{ "Content-Type":"application/json" },
-   body: JSON.stringify({ email })
-  });
+    const res = await fetch(`${API}/auth/resend-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email })
+    });
 
-  const data = await res.json();
+    const data = await res.json();
 
-  if(!res.ok) throw new Error(data.message);
+    if (!res.ok) throw new Error(data.message);
 
-  msg.className = "success";
-  msg.innerText = "New OTP sent";
+    msg.className = "success";
+    msg.innerText = "New OTP sent";
 
-  /* RESET TIMER */
-  timeLeft = 30;
+    /* RESET TIMER */
+    timeLeft = 30;
 
- }catch(err){
+  } catch (err) {
 
-  msg.className = "error";
-  msg.innerText = err.message;
+    msg.className = "error";
+    msg.innerText = err.message;
 
- }
+  }
 
 });
 

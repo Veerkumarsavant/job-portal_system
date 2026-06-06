@@ -85,13 +85,33 @@ function createNotificationElement(n) {
   left.className = "notif-left";
   const avatar = document.createElement("img");
   avatar.className = "notif-avatar";
-  avatar.src = n.sender?.avatar || "/images/default-avatar.png";
+  avatar.src =
+  n.sender?.avatar
+    ? (
+        n.sender.avatar.startsWith("http")
+          ? n.sender.avatar
+          : n.sender.avatar
+      )
+    : "/images/default-avatar.png";
+
+avatar.onerror = () => {
+  avatar.src = "/images/default-avatar.png";
+};
   const text = document.createElement("div");
   text.className = "notif-text";
-  text.innerHTML = `
-    <strong>${n.sender?.name || "Someone"}</strong>
-    <span> ${n.message}</span>
-  `;
+  const name = document.createElement("strong");
+name.textContent = n.sender?.name || "Someone";
+
+const msg = document.createElement("span");
+msg.textContent = " " + (n.message || "");
+
+const time = document.createElement("small");
+time.textContent =
+  new Date(n.createdAt).toLocaleString();
+
+text.appendChild(name);
+text.appendChild(msg);
+text.appendChild(time);
   left.appendChild(avatar);
   left.appendChild(text);
   const actions = document.createElement("div");
@@ -112,7 +132,11 @@ function createNotificationElement(n) {
     await deleteNotif(n._id);
   };
   actions.appendChild(delBtn);
-  div.onclick = () => openNotification(n._id, n.link || "#");
+  div.onclick = () =>
+  openNotification(
+    n._id,
+    n.link || "/notifications.html"
+  );
   div.appendChild(left);
   div.appendChild(actions);
   return div;
@@ -124,7 +148,7 @@ function markLocalRead(id) {
 
 async function openNotification(id, link) {
   await markOne(id);
-  window.location.href = link;
+  window.location.href = link || "/notifications.html";
 }
 
 async function markOne(id) {
@@ -176,7 +200,10 @@ async function loadCount() {
   try {
     const res = await authFetch("/api/notifications/unread-count");
     const data = await res.json();
-    badge.innerText = data.count || "";
+    badge.innerText =
+  data.count > 0
+    ? data.count
+    : "";
   } catch (err) {
     console.error(err);
   }
@@ -190,16 +217,49 @@ function reconnectSocket(newToken) {
   socket.auth = { token: newToken };
   socket.connect();
 }
+function showToast(message) {
+
+  const toast = document.createElement("div");
+
+  toast.className = "toast";
+  toast.innerText = message;
+
+  document.body.appendChild(toast);
+
+  setTimeout(() => {
+    toast.remove();
+  }, 3000);
+}
 
 socket.on("notification", (n) => {
-  if (notifications.some(x => x._id === n._id)) return;
+
+  if (notifications.some(x => x._id === n._id)) {
+    return;
+  }
+
   notifications.unshift(n);
+
   renderNotifications();
-  loadCount();
+
+  const unread =
+    notifications.filter(n => !n.read).length;
+
+  badge.innerText = unread || "";
+
+  showToast("🔔 New Notification");
 });
+
 document.getElementById("markAllBtn").onclick = markAllRead;
 loadNotifications();
 loadCount();
+
+
+window.addEventListener(
+  "beforeunload",
+  () => {
+    socket.disconnect();
+  }
+);
 </script>
 </body>
 </html>

@@ -2,8 +2,78 @@ console.log("🚀 connections.js loaded");
 
 let socket = null;
 let currentUser = null;
+async function apiGet(url) {
 
-/* ================= AUTH ================= */
+  const token =
+    localStorage.getItem("accessToken");
+
+  const res = await fetch(
+    `/api${url}`,
+    {
+      headers: {
+        Authorization:
+          `Bearer ${token}`
+      }
+    }
+  );
+
+  if (res.status === 401) {
+    redirectToLogin();
+    return [];
+  }
+
+  if (!res.ok) {
+    throw new Error(
+      `GET ${url} failed`
+    );
+  }
+
+  return await res.json();
+}
+
+async function apiPost(
+  url,
+  body = {}
+) {
+
+  const token =
+    localStorage.getItem("accessToken");
+
+  const res = await fetch(
+    `/api${url}`,
+    {
+      method: "POST",
+
+      headers: {
+        "Content-Type":
+          "application/json",
+
+        Authorization:
+          `Bearer ${token}`
+      },
+
+      body: JSON.stringify(body)
+    }
+  );
+
+  if (res.status === 401) {
+    redirectToLogin();
+    return;
+  }
+
+  if (!res.ok) {
+
+    const err =
+      await res.json();
+
+    throw new Error(
+      err.message || "Request failed"
+    );
+  }
+
+  return await res.json();
+}
+
 
 function redirectToLogin() {
   localStorage.removeItem("accessToken");
@@ -40,7 +110,7 @@ async function requireAuth() {
   }
 }
 
-/* ================= INIT ================= */
+
 
 document.addEventListener("DOMContentLoaded", async () => {
   const user = await requireAuth();
@@ -60,7 +130,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   ]);
 });
 
-/* ================= SOCKET ================= */
 
 function setupSocket() {
   if (socket) return;
@@ -76,7 +145,6 @@ function setupSocket() {
     updateStatus("online");
     console.log("✅ SOCKET CONNECTED:", socket.id);
 
-    // resync after reconnect
     loadRequests();
     loadConnections();
     loadSuggestions();
@@ -113,8 +181,6 @@ function setupSocket() {
   });
 }
 
-/* ================= STATUS ================= */
-
 function updateStatus(state) {
   const el = document.getElementById("socketStatus");
   if (!el) return;
@@ -126,34 +192,22 @@ function updateStatus(state) {
   el.classList.add(isOnline ? "online" : "offline");
 }
 
-/* ================= SEARCH ================= */
 
 function setupSearch() {
-  const input = document.getElementById("connectionSearch");
+  const input =
+    document.getElementById("connectionSearch");
+
   if (!input) return;
 
-  input.addEventListener("input", debounce((e) => {
-    const value = e.target.value.toLowerCase();
-
-    const cards = document.querySelectorAll(".connection-card");
-
-    cards.forEach(card => {
-      const text =
-        card.dataset.search ||
-        card.innerText.toLowerCase();
-
-      card.style.display = text.includes(value) ? "flex" : "none";
-    });
-
-  }, 300));
+  input.addEventListener(
+    "input",
+    debounce(filterConnections, 300)
+  );
 }
-
-/* ================= REQUESTS ================= */
 
 async function loadRequests() {
   try {
     const requests = await apiGet("/connections/requests");
-
     const container = document.getElementById("requestsList");
     const empty = document.getElementById("pendingEmpty");
 
@@ -171,6 +225,7 @@ async function loadRequests() {
     requests.forEach(req => {
       container.appendChild(createRequestCard(req));
     });
+    filterConnections();
 
   } catch (err) {
     console.error("Load requests error:", err);
@@ -183,140 +238,246 @@ async function loadConnections() {
   const loader = document.getElementById("connectionsLoader");
 
   if (!container) return;
-
-  // 🔄 Reset UI
   container.innerHTML = "";
-  if (empty) empty.style.display = "none";
-  if (loader) loader.style.display = "block";
+
+  if (empty) {
+    empty.style.display = "none";
+  }
+
+  if (loader) {
+    loader.style.display = "block";
+  }
 
   try {
+
     const users = await apiGet("/connections");
 
-    // ✅ Hide loader after fetch
-    if (loader) loader.style.display = "none";
-
-    // 📭 Empty state
-    if (!Array.isArray(users) || users.length === 0) {
-      if (empty) empty.style.display = "block";
-      return;
+    if (loader) {
+      loader.style.display = "none";
     }
 
-    // 📌 Render connections
-    const fragment = document.createDocumentFragment();
+    if (!Array.isArray(users) || users.length === 0) {
 
-    users.forEach(u => {
+      if (empty) {
+        empty.style.display = "block";
+      }
+
+      return;
+    }
+    const uniqueUsers = Array.from(
+      new Map(users.map(user => [user._id, user])).values()
+    );
+
+    const fragment = document.createDocumentFragment();
+    uniqueUsers.forEach(u => {
       const div = document.createElement("div");
       div.className = "connection-card";
-      div.dataset.search = `${u.name} ${u.headline || ""}`.toLowerCase();
+      div.style.cursor = "pointer";
+
+div.addEventListener("click",() => {
+    window.location.href =`/user/profile.html?id=${u._id}`;
+  }
+);
+
+      div.dataset.search =
+        `${u.name || ""} ${u.headline || ""}`.toLowerCase();
 
       div.innerHTML = `
-        <img class="avatar" src="${u.avatar || "/images/default-avatar.png"}">
+        <img
+          class="avatar"
+          src="${u.avatar || "/images/default-avatar.png"}"
+          alt="${u.name}"
+        >
+
         <div>
-          <h4>${u.name}</h4>
+          <h4>${u.name || "Unknown User"}</h4>
           <p>${u.headline || ""}</p>
         </div>
       `;
 
+      const avatar =div.querySelector(".avatar");
+
+avatar.onerror = function () {
+  this.onerror = null;
+  this.src ="/images/default-avatar.png";
+};
       fragment.appendChild(div);
     });
 
     container.appendChild(fragment);
-
+    filterConnections();
   } catch (err) {
+
     console.error("Load connections error:", err);
 
-    if (loader) loader.style.display = "none";
-    if (empty) empty.style.display = "block";
+    if (loader) {
+      loader.style.display = "none";
+    }
+
+    if (empty) {
+      empty.style.display = "block";
+    }
   }
 }
 
 
 async function loadSuggestions() {
-  const container = document.getElementById("suggestions");
-  const empty = document.getElementById("suggestionsEmpty");
+
+  const container =document.getElementById("suggestions");
+  const empty =document.getElementById("suggestionsEmpty");
 
   if (!container) return;
 
   container.replaceChildren();
 
   try {
-    const raw = await apiGet("/connections/people-you-may-know") || [];
+
+    const raw =await apiGet("/connections/people-you-may-know") || [];
 
     const users = Array.isArray(raw)
-      ? raw.filter(u => u._id !== currentUser?._id)
+      ? raw.filter(
+          u =>
+            u._id !== currentUser?._id
+        )
       : [];
 
     if (!users.length) {
-      if (empty) empty.style.display = "block";
+
+      if (empty) {
+        empty.style.display = "block";
+      }
+
       return;
     }
 
-    empty.style.display = "none";
+    if (empty) {
+      empty.style.display = "none";
+    }
 
-    users.forEach(u => {
-      const div = document.createElement("div");
-      div.className = "connection-card";
+    users.forEach(user => {
+      const card = document.createElement("div");
+      card.className ="connection-card";
 
-      div.innerHTML = `
-        <img class="avatar" src="${u.avatar || "/images/default-avatar.png"}">
-        <div>
-          <h4>${u.name}</h4>
-          <p>${u.headline || ""}</p>
-          <small>${u.mutualCount || 0} mutual connections</small>
-        </div>
-        <button class="connect-btn">Connect</button>
-      `;
+      card.addEventListener("click",() => {
+          window.location.href =`/user/profile.html?id=${user._id}`;
+        }
+      );
 
-      const btn = div.querySelector(".connect-btn");
 
-      btn.addEventListener("click", async () => {
-        btn.disabled = true;
-        btn.textContent = "Sending...";
-        await sendRequest(u._id);
-      });
 
-      container.appendChild(div);
+      const img =document.createElement("img");
+      img.className = "avatar";
+      img.src =user.avatar ||"/images/default-avatar.png";
+      img.alt = user.name || "User";
+      img.onerror = function () {
+        this.onerror = null;
+        this.src ="/images/default-avatar.png";
+      };
+
+
+      const info = document.createElement("div");
+      const name = document.createElement("h4");
+      name.textContent = user.name || "User";
+      const headline =document.createElement("p");
+      headline.textContent =user.headline || "";
+      const mutual =document.createElement("small");
+      mutual.textContent =`${user.mutualCount || 0} mutual connections`;
+      info.append(name,headline,mutual);
+      const btn =document.createElement("button");
+      btn.className ="connect-btn";
+      btn.textContent ="Connect";
+
+      btn.addEventListener("click",async (e) => {
+          e.stopPropagation();
+          btn.disabled = true;
+          btn.textContent ="Sending...";
+          try {
+            await sendRequest(
+              user._id
+            );
+
+            btn.textContent ="Sent";
+
+          } catch (err) {
+            console.error(err);
+            btn.disabled = false;
+            btn.textContent ="Connect";
+          }
+        }
+      );
+
+      card.append(img,info,btn);
+      container.appendChild(card);
     });
 
   } catch (err) {
-    console.error("Suggestions error:", err);
+    console.error("Suggestions error:",err);
   }
 }
 
-/* ================= UI HELPERS ================= */
-
 function createRequestCard(req) {
+  if (!req || !req.sender) {
+    console.warn("Invalid request:", req);
+    return document.createElement("div");
+  }
+
   const div = document.createElement("div");
+
   div.className = "connection-card";
   div.dataset.id = req._id;
+  div.style.cursor = "pointer";
+
+  div.dataset.search =`${req.sender.name || ""} ${req.sender.headline || ""}`.toLowerCase();
+
+div.addEventListener(
+  "click",
+  () => {
+    window.location.href =
+      `/user/profile.html?id=${req.sender._id}`;
+  }
+);
 
   div.innerHTML = `
-    <img class="avatar" src="${req.sender.avatar || "/images/default-avatar.png"}">
-    <div>
-      <h4>${req.sender.name}</h4>
+    <img 
+      class="avatar" 
+      src="${req.sender.avatar || "/images/default-avatar.png"}"
+      alt="${req.sender.name}"
+    >
+
+    <div class="connection-info">
+      <h4>${req.sender.name || "Unknown User"}</h4>
       <p>${req.sender.headline || ""}</p>
     </div>
+
     <div class="actions">
       <button class="accept-btn">Accept</button>
       <button class="reject-btn">Reject</button>
     </div>
   `;
 
-  div.querySelector(".accept-btn")
-    .addEventListener("click", () => accept(req._id));
+  const acceptBtn = div.querySelector(".accept-btn");
+  const rejectBtn = div.querySelector(".reject-btn");
 
-  div.querySelector(".reject-btn")
-    .addEventListener("click", () => reject(req._id));
+  acceptBtn?.addEventListener("click",(e) => {
+    e.stopPropagation();
+    accept(req._id);
+  }
+);
+  rejectBtn?.addEventListener(
+  "click",
+  (e) => {
+    e.stopPropagation();
+    reject(req._id);
+  }
+);
 
   return div;
 }
 
 function addRequestToUI(req) {
   if (document.querySelector(`[data-id="${req._id}"]`)) return;
-
   const container = document.getElementById("requestsList");
   container?.prepend(createRequestCard(req));
-
   updatePendingEmpty();
 }
 
@@ -326,11 +487,8 @@ function updatePendingEmpty() {
 
   if (!container || !empty) return;
 
-  empty.style.display =
-    container.children.length === 0 ? "block" : "none";
+  empty.style.display =container.children.length === 0 ? "block" : "none";
 }
-
-/* ================= ACTIONS ================= */
 
 async function accept(id) {
   const card = document.querySelector(`[data-id="${id}"]`);
@@ -373,8 +531,6 @@ async function sendRequest(userId) {
   }
 }
 
-/* ================= UTILS ================= */
-
 function debounce(fn, delay = 300) {
   let t;
   return (...args) => {
@@ -386,3 +542,29 @@ function debounce(fn, delay = 300) {
 window.addEventListener("beforeunload", () => {
   socket?.disconnect();
 });
+
+function filterConnections() {
+  const value =document.getElementById("connectionSearch")?.value.trim().toLowerCase() || "";
+  const cards =document.querySelectorAll(".connection-card");
+
+  let visible = 0;
+
+  cards.forEach(card => {
+    const text =card.dataset.search ||card.textContent.toLowerCase();
+    const match =text.includes(value);
+
+    card.style.display =match ? "flex" : "none";
+
+    if (match) visible++;
+  });
+
+  const empty =
+    document.getElementById("searchEmpty");
+
+  if (empty) {
+    empty.classList.toggle(
+      "hidden",
+      visible > 0 || value === ""
+    );
+  }
+}

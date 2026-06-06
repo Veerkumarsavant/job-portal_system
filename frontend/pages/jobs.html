@@ -12,41 +12,56 @@
   <div class="nav-links">
     <a href="/pages/feed.html">Feed</a>
     <a href="/user/profile.html">Profile</a>
-    <a href="/pages/my-jobs.html">my</a>
+    <a href="/pages/my-jobs.html">My Jobs</a>
+    <a href="/pages/notifications.html">Notifications
+  <span id="notificationBadge">0</span>
+</a>
     <button id="logoutBtn">Logout</button>
   </div>
 </header>
 <main class="jobs-container">
-<div class="job-search">
-  <input id="keyword" placeholder="Job title">
-  <input id="location" placeholder="Location">
-  <select id="jobType">
-    <option value="">All Types</option>
-    <option value="remote">Remote</option>
-    <option value="fulltime">Full-time</option>
-  </select>
-  <button id="searchBtn">Search</button>
-</div>
-<div id="jobsList" class="jobs-list">
-  <div class="skeleton-container">
-    <div class="skeleton"></div>
-    <div class="skeleton"></div>
-    <div class="skeleton"></div>
-  </div>
-</div>
-<div class="pagination">
-  <button id="prevPage">Prev</button>
-  <span id="pageInfo">Page 1</span>
-  <button id="nextPage">Next</button>
-</div>
-<section class="recommended-jobs">
+  <section class="job-search">
+    <input id="keyword" type="text"placeholder="Job Title"aria-label="Job Title">
+    <input id="location" type="text" placeholder="Location"aria-label="Location">
+    <select id="jobType">
+      <option value="">All Types</option>
+      <option value="fulltime">Full-Time</option>
+      <option value="parttime">Part-Time</option>
+      <option value="remote">Remote</option>
+      <option value="internship">Internship</option>
+    </select>
+    <button id="searchBtn">Search Jobs</button>
+  </section>
+  <section>
+    <div id="jobsList" class="jobs-list">
+      <div class="skeleton-container">
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+      </div>
+    </div>
+  </section>
+  <nav class="pagination" aria-label="Job Pagination">
+    <button id="prevPage">Previous</button>
+    <span id="pageInfo"> Page 1</span>
+    <button id="nextPage"> Next</button>
+    </nav>
+
+ <section class="recommended-jobs">
   <h2>Recommended Jobs</h2>
-  <div id="recommendedJobs"></div>
+
+  <div id="recommendedJobs">
+    <div class="loading-box">
+      <div class="spinner"></div>
+      <p>Loading recommendations...</p>
+    </div>
+  </div>
 </section>
 </main>
-<div id="jobModal" class="modal hidden">
+
+<div id="jobModal" class="modal hidden" role="dialog"aria-modal="true" aria-labelledby="modalTitle">
   <div class="modal-content">
-    <span id="closeModal" class="close-btn">&times;</span>
+    <span id="closeModalBtn" class="close-btn">&times;</span>
     <h2 id="modalTitle"></h2>
     <p><strong id="modalCompany"></strong></p>
     <p id="modalLocation"></p>
@@ -57,16 +72,18 @@
       </div>
       <div>
         <small>🎓 Experience</small>
-        <p id="modalExperience">Not specified</p>
+        <p id="modalExperience"> Not specified</p>
       </div>
     </div>
     <div id="modalSkills" class="skills-container"></div>
-    <hr/>
+    <hr>
     <p id="modalDescription"></p>
-    <br/>
-    <button id="modalApplyBtn">Apply</button>
+    <button id="modalApplyBtn"class="apply-btn">Apply Now</button>
   </div>
 </div>
+<footer class="footer">
+  <p> © 2026 ProConnect. All rights reserved.</p>
+</footer>
 <script src="/socket.io/socket.io.js"></script>
 <script src="/js/core/api.js"></script>
 <script src="/js/config.js"></script>

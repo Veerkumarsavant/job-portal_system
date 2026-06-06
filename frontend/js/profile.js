@@ -3,18 +3,15 @@ if (!window.socket) {
   window.socket = io(window.location.origin, {
     transports: ["websocket"],
     withCredentials: true,
-
     reconnection: true,
     reconnectionAttempts: 5,
     reconnectionDelay: 1000,
-
-    auth: {
-      token: localStorage.getItem("accessToken")
-    }
+    auth: {token: localStorage.getItem("accessToken")}
   });
 }
 
 const socket = window.socket;
+let feedReloadTimeout;
 
 socket.on("connect", () => {
   console.log("✅ Socket connected:", socket.id);
@@ -28,12 +25,14 @@ socket.on("disconnect", (reason) => {
   console.warn("⚠️ Socket disconnected:", reason);
 });
 
+socket.on("notificationUpdate",() => {
+    loadCount();
+  }
+);
+
 socket.off("newPost");
-
 socket.on("newPost", () => {
-
   clearTimeout(feedReloadTimeout);
-
   feedReloadTimeout = setTimeout(() => {
     loadFeed();
   }, 1000);
@@ -43,15 +42,13 @@ socket.on("newPost", () => {
 window.addEventListener("beforeunload", () => {
   if (socket.connected) {
     socket.disconnect();
+    clearTimeout(feedReloadTimeout);
   }
 });
 
-
+socket.off("postReactionUpdate");
 socket.on("postReactionUpdate", (post) => {
-  const btn = document.querySelector(
-    `[data-post-id="${post._id}"] .like-btn`
-  );
-
+  const btn = document.querySelector(`[data-post-id="${post._id}"] .like-btn`);
   if (btn) {
     btn.innerText = `👍 ${post.likes.length}`;
   }
@@ -62,24 +59,33 @@ let isRefreshingSocket = false;
 function refreshSocketAuth() {
   if (isRefreshingSocket) return;
   isRefreshingSocket = true;
-
-  socket.auth = { token: localStorage.getItem("accessToken") };
-
-  if (socket.connected) {
-    socket.disconnect();
-  }
-
-  if (!socket.connected) {
+  socket.auth = {token: localStorage.getItem("accessToken")};
+  if (socket.connected) {socket.disconnect();}
   socket.connect();
+  socket.once("connect", () => {
+    isRefreshingSocket = false;
+  });
+
+  socket.once("connect_error", () => {
+    isRefreshingSocket = false;
+  });
 }
 
- socket.once("connect", () => {
-  isRefreshingSocket = false;
-});
 
-socket.once("connect_error", () => {
-  isRefreshingSocket = false;
-});
+const params = new URLSearchParams(
+  window.location.search
+);
+
+const viewOnly =
+  params.get("viewOnly") === "true";
+
+
+
+let toastContainer =document.querySelector(".toast-container");
+if(!toastContainer){
+ toastContainer =document.createElement("div");
+ toastContainer.className ="toast-container";
+ document.body.appendChild(toastContainer);
 }
 
 
@@ -120,18 +126,7 @@ function escapeHTML(str = "") {
 
 let CURRENT_USER = null;
 
-document.addEventListener("DOMContentLoaded", async () => {
-  try {
-    await requireAuth();
-    await initProfilePage();
-  } catch (err) {
-    console.error(err);
-    window.location = "/auth/login.html";
-  }
-});
-
 const $ = (id) => document.getElementById(id);
-
 
 async function initProfilePage() {
   CURRENT_USER = await apiGet("/auth/me");
@@ -174,7 +169,6 @@ function setupVisitorListener() {
   } else {
     socket.once("connect", bind);
   }
-
   socket._visitorBound = true;
 }
 
@@ -188,11 +182,7 @@ function setText(id, value) {
 }
 
 
-function getImageUrl(
-  path,
-  fallback = "/images/default-cover.jpg"
-) {
-
+function getImageUrl(path, fallback = "/images/default-cover.jpg") {
   if (!path) {
     return fallback;
   }
@@ -202,26 +192,26 @@ function getImageUrl(
   }
 
   if (
-    path.startsWith("/uploads") ||
-    path.startsWith("/images")
-  ) {
+  path.startsWith("/uploads") ||
+  path.startsWith("/images") ||
+  path.startsWith("/resumes")
+) {
     return window.location.origin + path;
   }
 
-  return window.location.origin + "/uploads/" + path;
+  return `${window.location.origin}/${path.replace(/^\/+/, "")}`;
 }
 
-
-
-
 async function loadProfile(profileId) {
-
   try {
 
-    const user =
-      profileId && profileId !== CURRENT_USER._id
-        ? await apiGet(`/users/${profileId}`)
-        : CURRENT_USER;
+    const isOtherProfile =
+      profileId &&
+      profileId !== CURRENT_USER._id;
+
+    const user = isOtherProfile
+      ? await apiGet(`/users/${profileId}`)
+      : CURRENT_USER;
 
     if (!user) return;
 
@@ -233,33 +223,38 @@ async function loadProfile(profileId) {
     setText("phone", user.phone || "Not added");
     setText("address", user.address || "Not added");
 
-    // ✅ Profile image
     const profileImg = $("profile-img");
 
-    profileImg.onerror = function () {
-      this.onerror = null;
-      this.src = "/images/default-avatar.png";
-    };
+    if (profileImg) {
+      profileImg.onerror = function () {
+        this.onerror = null;
+        this.src = "/images/default-avatar.png";
+      };
 
-    profileImg.src = getImageUrl(
-      user.avatar,
-      "/images/default-avatar.png"
-    );
+      profileImg.src = getImageUrl(
+        user.avatar,
+        "/images/default-avatar.png"
+      );
+    }
 
-    // ✅ Cover image
     const coverImg = $("cover-img");
 
-    coverImg.onerror = function () {
-      this.onerror = null;
-      this.src = "/images/default-cover.jpg";
-    };
+    if (coverImg) {
+      coverImg.onerror = function () {
+        this.onerror = null;
+        this.src = "/images/default-cover.jpg";
+      };
 
-    coverImg.src = getImageUrl(
-      user.cover,
-      "/images/default-cover.jpg"
+      coverImg.src = getImageUrl(
+        user.cover,
+        "/images/default-cover.jpg"
+      );
+    }
+
+    setText(
+      "connectionCount",
+      user.connections?.length || 0
     );
-
-    setText("connectionCount",user.connections?.length || 0);
 
     if ($("visitorCount")) {
       setText(
@@ -268,26 +263,21 @@ async function loadProfile(profileId) {
       );
     }
 
-    // ✅ Resume
     const resumeLink = $("resumeLink");
 
-    if (user.resume) {
-
-      resumeLink.href = getImageUrl(
-        user.resume,
-        ""
-      );
-
-      resumeLink.innerText = "View Resume";
-
-      resumeLink.target = "_blank";
-
-    } else {
-
-      resumeLink.removeAttribute("href");
-
-      resumeLink.innerText =
-        "No resume uploaded";
+    if (resumeLink) {
+      if (user.resume) {
+        resumeLink.href = getImageUrl(
+          user.resume,
+          ""
+        );
+        resumeLink.innerText = "View Resume";
+        resumeLink.target = "_blank";
+      } else {
+        resumeLink.removeAttribute("href");
+        resumeLink.innerText =
+          "No resume uploaded";
+      }
     }
 
     renderEducation(user.education || []);
@@ -295,15 +285,21 @@ async function loadProfile(profileId) {
     renderCertificates(user.certificates || []);
     renderSkills(user.skills || []);
 
-  } catch (err) {
+    // IMPORTANT
+    if (isOtherProfile) {
+      viewOnly = true;
+      disableProfileEditing();
+    } else {
+      viewOnly = false;
+    }
 
+  } catch (err) {
     console.error(
       "Profile load error:",
       err
     );
   }
 }
-
 
 
 window.openEdit = () => {
@@ -321,6 +317,7 @@ window.closeEdit = () => {
 };
 
 window.saveProfile = async () => {
+  if (viewOnly) return;
   const data = {
     name: $("editName").value,
     headline: $("editHeadline").value,
@@ -338,6 +335,33 @@ window.saveProfile = async () => {
     if ($(key)) $(key).innerText = value;
   });
 };
+
+
+if (viewOnly) {
+
+  document
+    .querySelectorAll(
+      ".edit-btn,.save-btn,.delete-btn"
+    )
+    .forEach(btn => {
+      btn.style.display = "none";
+    });
+
+}
+
+
+if (viewOnly) {
+
+  document
+    .querySelectorAll(
+      "input, textarea, select"
+    )
+    .forEach(field => {
+      field.disabled = true;
+      field.readOnly = true;
+    });
+
+}
 
 const handleNewVisitor = (visitor) => {
   if (!visitor) return;
@@ -417,195 +441,360 @@ async function loadVisitors() {
 
 
 function renderSkills(skills) {
-  const container = $("skillsList");
-  container.innerHTML = "";
 
-  skills.forEach(s => {
-    const span = document.createElement("span");
-    span.className = "skill-chip";
-    span.textContent = s.name || s;
-    container.appendChild(span);
-  });
+  const container =$("skillsList");
+  container.innerHTML =skills.map((s, index) => `
+    <div class="skill-chip">
+      <input value="${escapeHTML(s.name || s)}" onchange="updateSkill(${index}, this.value)">
+      <button onclick="deleteSkill(${index})"> × </button>
+    </div>
+  `).join("");
 }
 
+window.updateSkill = async (index,value) => {
+  if (viewOnly) return;
+  await apiPut(`/users/skills/${index}`,{ value });
+};
+
+window.deleteSkill = async (index) => {
+  if (viewOnly) return;
+  await apiDelete(`/users/skills/${index}`);
+  CURRENT_USER.skills.splice(index,1);
+  renderSkills(CURRENT_USER.skills);
+};
+
 window.addSkill = async () => {
+  if (viewOnly) return;
   const input = $("skillInput");
   const skill = input.value.trim();
   if (!skill) return;
 
-  await apiPost("/users/skills", { skill });
-
-  const span = document.createElement("span");
-  span.className = "skill-chip";
-  span.textContent = skill;
-
-  $("skillsList").prepend(span);
+  await apiPost("/users/skills",{ skill });
+  CURRENT_USER.skills.unshift({name: skill});
+  renderSkills(CURRENT_USER.skills);
   input.value = "";
 };
 
 
-function renderEducation(list) {
-  $("educationList").innerHTML = list.map(e => `
-    <div class="card-item">
-      <strong>${e.collegeName}</strong>
-      <p>${e.degree}</p>
-      <small>${e.result}</small>
-    </div>
-  `).join("");
+function renderProjects(list){
+ const container =$("projectList");
+ if(!container) return;
+ container.innerHTML = "";
+ const fragment =document.createDocumentFragment();
+ list.forEach((p,index)=>{
+  const card =document.createElement("div");
+  card.className ="card-item editable-card";
+  const title =document.createElement("input");
+  title.value =p.title || "";
+  title.onchange = () =>updateProject(index,"title",title.value);
+  const desc =document.createElement("textarea");
+  desc.value =p.description || "";
+  desc.onchange = () =>updateProject(index,"description",desc.value);
+  const del =document.createElement("button");
+  del.textContent ="Delete";
+  del.onclick = () =>deleteProject(index);
+  card.append(title,desc,del);
+  fragment.appendChild(card);
+ });
+ container.appendChild(fragment);
 }
 
+window.updateEducation = async (index,field,value) => {
+  if (viewOnly) return;
+  await apiPut(`/users/education/${index}`,
+    { field, value }
+  );
+};
+
+window.deleteEducation = async (index) => {
+  if (viewOnly) return;
+  await apiDelete(`/users/education/${index}`);
+  CURRENT_USER.education.splice(index,1);
+  renderEducation(CURRENT_USER.education);
+};
+
 window.addEducation = async () => {
+  if (viewOnly) return;
+  const collegeName =$("collegeName").value.trim();
+  const degree =$("degree").value.trim();
+  const result =$("result").value.trim();
+
+  if (
+    !collegeName ||
+    !degree ||
+    !result
+  ) {
+
+    return showToast(
+      "Fill all fields",
+      "error"
+    );
+
+  }
+
   const data = {
-    collegeName: $("collegeName").value,
-    degree: $("degree").value,
-    result: $("result").value
+    collegeName,
+    degree,
+    result
   };
 
-  await apiPost("/users/education", data);
+  try {
+    await apiPost("/users/education",data);
+    CURRENT_USER.education.unshift(data);
+    renderEducation(CURRENT_USER.education);
 
-  $("educationList").insertAdjacentHTML("afterbegin", `
-    <div class="card-item">
-      <strong>${data.collegeName}</strong>
-      <p>${data.degree}</p>
-      <small>${data.result}</small>
-    </div>
-  `);
+    $("collegeName").value = "";
+    $("degree").value = "";
+    $("result").value = "";
+
+    showToast("Education added","success");
+
+  } catch (err) {
+    console.error(err);
+    showToast("Failed to add education","error");
+
+  }
+
 };
 
 
-function renderProjects(list) {
-  $("projectList").innerHTML = list.map(p => `
-    <div class="card-item">
-      <strong>${p.title}</strong>
-      <p>${p.description}</p>
-    </div>
-  `).join("");
+function renderEducation(list){
+ const container = $("educationList");
+ if(!container) return;
+ container.innerHTML = "";
+ if(!list.length){
+  container.innerHTML = `
+   <p class="empty-state">
+    No education added
+   </p>
+  `;
+
+  return;
+ }
+
+ const fragment =document.createDocumentFragment();
+ list.forEach((e,index)=>{
+  const card =document.createElement("div");
+  card.className ="card-item editable-card";
+  const college =document.createElement("input");
+  college.value =e.collegeName || "";
+  college.placeholder ="College Name";
+  college.addEventListener("change",()=>{
+    updateEducation(
+     index,
+     "collegeName",
+     college.value.trim()
+    );
+   }
+  );
+
+  const degree =document.createElement("input");
+  degree.value =e.degree || "";
+  degree.placeholder ="Degree";
+
+  degree.addEventListener("change",()=>{
+    updateEducation(
+     index,
+     "degree",
+     degree.value.trim()
+    );
+   }
+  );
+
+  const result =document.createElement("input");
+  result.value =e.result || "";
+  result.placeholder ="CGPA / Percentage";
+  result.addEventListener("change",()=>{
+    updateEducation(
+     index,
+     "result",
+     result.value.trim()
+    );
+   }
+  );
+
+  const del =document.createElement("button");
+  del.textContent ="Delete";
+  del.addEventListener("click",()=>{
+    deleteEducation(index);
+   }
+  );
+  card.append(
+   college,
+   degree,
+   result,
+   del
+  );
+
+  fragment.appendChild(card);
+
+ });
+
+ container.appendChild(fragment);
+
 }
 
 window.addProject = async () => {
-  const data = {
-    title: $("projectTitle").value,
-    description: $("projectDesc").value
-  };
+  if (viewOnly) return;
+  const title =$("projectTitle").value.trim();
+  const description =$("projectDesc").value.trim();
+  if (!title || !description) {
+    return showToast("Fill all fields","error"
+    );
+  }
 
-  await apiPost("/users/projects", data);
-
-  $("projectList").insertAdjacentHTML("afterbegin", `
-    <div class="card-item">
-      <strong>${data.title}</strong>
-      <p>${data.description}</p>
-    </div>
-  `);
+  const data = {title,description};
+  try {
+    await apiPost("/users/projects",data);
+    CURRENT_USER.projects?.unshift(data);
+    renderProjects(CURRENT_USER.projects);
+    $("projectTitle").value = "";
+    $("projectDesc").value = "";
+    showToast("Project added","success");
+  } catch (err) {
+    console.error(err);
+    showToast("Failed to add project","error");
+  }
 };
 
+window.updateProject = async (index,field,value) => {
+  if (viewOnly) return;
+  try {
+
+    await apiPut(
+      `/users/projects/${index}`,
+      { field, value }
+    );
+
+    showToast(
+      "Project updated",
+      "success"
+    );
+
+  } catch (err) {
+
+    console.error(err);
+
+    showToast(
+      "Update failed",
+      "error"
+    );
+
+  }
+
+};
+
+window.deleteProject = async ( index) => {
+
+  try {
+    if (viewOnly) return;
+    await apiDelete(`/users/projects/${index}`);
+    CURRENT_USER.projects.splice(index, 1);
+    renderProjects( CURRENT_USER.projects);
+    showToast("Project deleted", "success");
+  } catch (err) {
+    console.error(err);
+    showToast("Delete failed","error");
+  }
+
+};
+
+
 function renderCertificates(list) {
-  $("certificateList").innerHTML = list.map(c => `
-    <div class="card-item">
-      <strong>${c.name}</strong>
-      <p>${c.organization}</p>
+
+  $("certificateList").innerHTML =list.map((c, index) => `
+    <div class="card-item editable-card">
+      <input value="${escapeHTML(c.name || "")}" onchange="updateCertificate(${index}, 'name', this.value)">
+      <input value="${escapeHTML(c.organization || "")}" onchange="updateCertificate(${index}, 'organization', this.value)">
+      <button onclick="deleteCertificate(${index})">Delete</button>
     </div>
+
   `).join("");
 }
 
-window.addCertificate = async () => {
-  const data = {
-    name: $("certName").value,
-    organization: $("certOrg").value
-  };
-
-  await apiPost("/users/certificates", data);
-
-  $("certificateList").insertAdjacentHTML("afterbegin", `
-    <div class="card-item">
-      <strong>${data.name}</strong>
-      <p>${data.organization}</p>
-    </div>
-  `);
+window.updateCertificate = async (index,field,value) => {
+  if (viewOnly) return;
+  await apiPut(`/users/certificates/${index}`,
+    { field, value }
+  );
 };
 
+window.deleteCertificate = async (index) => {
+  if (viewOnly) return;
+  await apiDelete(`/users/certificates/${index}`);
+  CURRENT_USER.certificates.splice(index,1);
+  renderCertificates(CURRENT_USER.certificates);
+};
 
+window.addCertificate = async () => {
+  if (viewOnly) return;
+  const data = {name: $("certName").value,organization: $("certOrg").value};
+  await apiPost("/users/certificates",data);
+  CURRENT_USER.certificates.unshift(data);
+  renderCertificates(CURRENT_USER.certificates);
+
+  $("certName").value = "";
+  $("certOrg").value = "";
+};
 
 const resumeUpload = $("resumeUpload");
 
 if (resumeUpload) {
+  resumeUpload.addEventListener("change",async function () {
+      const file = this.files[0];
+      if (!file) return;
+      const allowedTypes = [
+        "application/pdf",
+        "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      ];
 
-  resumeUpload.addEventListener("change", async function () {
+      if (!allowedTypes.includes(file.type)) {
+        return alert("Only PDF or DOC/DOCX files allowed");
+      }
 
-    const file = this.files[0];
+      if (file.size > 5 * 1024 * 1024) {
+        return alert("Resume must be under 5MB");
+      }
 
-    if (!file) return;
+      const formData = new FormData();
+      formData.append("resume", file);
 
-
-    const allowedTypes = [
-      "application/pdf",
-      "application/msword",
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    ];
-
-    if (!allowedTypes.includes(file.type)) {
-      return alert("Only PDF or DOC/DOCX files allowed");
-    }
-
-  
-    if (file.size > 5 * 1024 * 1024) {
-      return alert("Resume must be under 5MB");
-    }
-
-    const formData = new FormData();
-    formData.append("resume", file);
-
-    try {
-
-      const res = await fetch("/api/users/resume", {
-        method: "POST",
-        headers: {
-          Authorization:
-            "Bearer " + localStorage.getItem("accessToken")
-        },
-        body: formData
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(
-          data.message || "Resume upload failed"
+      try {
+        const data = await apiRequest("/users/resume",
+          {
+            method: "POST",
+            body: formData
+          }
         );
+
+        if (!data.resume) {
+          throw new Error(
+            "Resume URL missing"
+          );
+        }
+
+        const resumeLink = $("resumeLink");
+        if (resumeLink) {
+          const resumeUrl =data.resume.startsWith("http")? data.resume: getImageUrl(data.resume, "");
+          resumeLink.href = resumeUrl;
+          resumeLink.innerText ="View Resume";
+          resumeLink.target ="_blank";
+        }
+        alert("✅ Resume uploaded successfully");
+      } catch (err) {
+        console.error("❌ Resume upload failed:",err);
+        alert(err.message ||"Resume upload failed");
       }
-
-      if (!data.resume) {
-        throw new Error("Resume URL missing");
-      }
-
-      const resumeLink = $("resumeLink");
-
-      resumeLink.href = getImageUrl(data.resume, "");
-      resumeLink.innerText = "View Resume";
-
-      alert("✅ Resume uploaded successfully");
-
-    } catch (err) {
-
-      console.error(
-        "❌ Resume upload failed:",
-        err
-      );
-
-      alert(err.message);
     }
-
-  });
-
+  );
 }
 
 let isLoadingFeed = false;
 let lastFeedLoad = 0;
 
 async function loadFeed() {
-
   const now = Date.now();
-
-  // ✅ Prevent spam reloads
   if (now - lastFeedLoad < 2000) {
     return;
   }
@@ -613,18 +802,13 @@ async function loadFeed() {
   lastFeedLoad = now;
 
   if (isLoadingFeed) return;
-
   isLoadingFeed = true;
-
   const container = $("feedPosts");
-
-  // ✅ Prevent flicker
   if (container && !container.dataset.loaded) {
     container.innerHTML = "<p>Loading feed...</p>";
   }
 
   try {
-
     const posts = await apiGet("/posts/feed")
       .catch(err => {
         console.error("Feed load failed:", err);
@@ -634,20 +818,14 @@ async function loadFeed() {
     if (!posts || !container) return;
 
     const newHash = hashPosts(posts);
-
-    // ✅ Skip identical feed renders
     if (newHash === lastFeedHash) {
       return;
     }
 
     lastFeedHash = newHash;
-
     container.innerHTML = "";
-
     const fragment = document.createDocumentFragment();
-
     const seen = new Set();
-
     posts.forEach(post => {
 
       if (!post || !post._id || seen.has(post._id)) {
@@ -657,81 +835,48 @@ async function loadFeed() {
       seen.add(post._id);
 
       const div = document.createElement("div");
-
       div.className = "post-card";
-
       div.dataset.postId = post._id;
-
-      const author = escapeHTML(
-        post.author?.name || "User"
-      );
-
-      const content = escapeHTML(
-        post.content || ""
-      );
-
+      const author = post.author?.name || "User";
+      const content = post.content || "";
       const nameEl = document.createElement("b");
-
       nameEl.textContent = author;
-
       const contentEl = document.createElement("p");
-
       contentEl.textContent = content;
-
       div.appendChild(nameEl);
-
       div.appendChild(contentEl);
 
-      // ✅ Safe post image handling
       if (
         post.image &&
         typeof post.image === "string"
       ) {
 
         const img = document.createElement("img");
-
         img.className = "post-image";
-
         img.loading = "lazy";
-
         img.decoding = "async";
-
         img.alt = "Post image";
-
         img.onerror = function () {
-
           this.onerror = null;
-
           this.src = "/images/default-cover.jpg";
         };
 
-        img.src = getImageUrl(
-          post.image,
-          "/images/default-cover.jpg"
-        );
-
+        img.src = getImageUrl(post.image,"/images/default-cover.jpg");
         div.appendChild(img);
       }
 
-      // ✅ Like button
       const btn = document.createElement("button");
-
       btn.className = "like-btn";
-
-      btn.innerText =
-        `👍 ${post.likes?.length || 0}`;
-
+      btn.innerText =`👍 ${post.likes?.length || 0}`;
       btn.addEventListener("click", () => {
         likePost(post._id, btn);
       });
 
       div.appendChild(btn);
-
       fragment.appendChild(div);
     });
 
     container.appendChild(fragment);
-
     container.dataset.loaded = "true";
 
   } finally {
@@ -740,18 +885,22 @@ async function loadFeed() {
   }
 }
 
-window.likePost = async (id, btn) => {
-  if (btn.disabled) return;
+window.likePost = async (id,btn) => {
+  if (
+    btn.disabled ||
+    btn.dataset.loading === "true"
+  ) return;
+  btn.dataset.loading = "true";
   btn.disabled = true;
-
   try {
     await apiPost(`/posts/${id}/like`);
-    // ❌ No UI update here
-    // ✅ Socket will update UI
   } catch (err) {
-    console.error("Like failed:", err);
+    console.error("Like failed:",err);
   } finally {
-    btn.disabled = false;
+    setTimeout(() => {
+      btn.disabled = false;
+      btn.dataset.loading = "false";
+    }, 500);
   }
 };
 
@@ -777,86 +926,114 @@ if (coverUpload) {
 
     try {
 
-      const res = await fetch("/api/users/cover", {
-        method: "POST",
-        headers: {
-          Authorization:
-            "Bearer " + localStorage.getItem("accessToken")
-        },
-        body: formData
-      });
-
-      let data = null;
-
-      try {
-        data = await res.json();
-      } catch {
-        throw new Error("Invalid server response");
-      }
-
-      if (!res.ok) {
-        throw new Error(data.message || "Upload failed");
-      }
-
-      if (!data.cover) {
-        throw new Error("Cover URL missing");
-      }
-
-      const img = $("cover-img");
-
-      if (!img) return;
-      const imageUrl = getImageUrl(data.cover);
-      const newSrc = imageUrl + "?t=" + Date.now();
-      img.style.opacity = "0.5";
-      img.onload = () => {
-        img.style.opacity = "1";
-      };
-
-      
-      img.onerror = () => {
-
-  img.onerror = null;
-
-  img.src = "/images/default-cover.jpg";
-  img.style.opacity = "1";
-};
-
-      img.src = newSrc;
-
-    } catch (err) {
-
-      console.error("❌ Cover upload failed:",err);
-
-      alert("Cover upload failed: " +err.message);
+  const data = await apiRequest("/users/cover",
+    {
+      method: "POST",
+      body: formData
     }
+  );
+
+  if (!data.cover) {
+    throw new Error(
+      "Cover URL missing"
+    );
+  }
+
+  const img = $("cover-img");
+  if (!img) return;
+  const imageUrl =getImageUrl(data.cover);
+  const newSrc =imageUrl + "?t=" + Date.now();
+  img.style.opacity = "0.5";
+  img.onload = () => {img.style.opacity = "1";};
+  img.onerror = () => {
+    img.onerror = null;
+    img.src ="/images/default-cover.jpg";
+    img.style.opacity = "1";
+  };
+  img.src = newSrc;
+} catch (err) {
+  console.error("❌ Cover upload failed:",err);
+  alert(err.message ||"Cover upload failed");
+}
 
   });
 }
 
-async function loadSuggestedUsers() {
-  const users = await apiGet("/users/suggestions");
-  const container = $("suggestedUsers");
+const profileUpload = $("avatarUpload");
+if (profileUpload) {profileUpload.addEventListener("change",async function () {
+      const file = this.files[0];
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        return alert("Please upload an image file");
+      }
 
-  if (!users || !container) return;
+      if (file.size > 5 * 1024 * 1024) {
+        return alert("Image must be under 5MB");
+      }
 
-  container.innerHTML = users.map(u => `
-    <div class="suggestion-item">
-      <p>${u.name}</p>
-      <button onclick="followUser('${u._id}')">Follow</button>
-    </div>
-  `).join("");
+      const formData = new FormData();
+      formData.append("avatar", file);
+      try {
+        const data = await apiRequest("/users/upload-avatar",{
+            method: "POST",
+            body: formData
+          }
+        );
+
+        if (!data.avatar) {throw new Error("Avatar URL missing"
+  );
+}
+
+        const img = $("profile-img");
+        if (!img) return;
+        const imageUrl =getImageUrl(data.avatar);
+        img.onload = () => {img.style.opacity = "1";};
+        img.onerror = () => {
+          img.onerror = null;
+          img.src ="/images/default-avatar.png";
+        };
+
+        img.style.opacity = "0.5";
+        img.src =imageUrl + "?t=" + Date.now();
+        alert("✅ Profile image uploaded");
+
+      } catch (err) {
+        console.error("❌ Avatar upload failed:",err);
+        alert(err.message ||"Avatar upload failed");
+      }
+    }
+  );
+}
+
+async function loadSuggestedUsers(){
+ const users =await apiGet("/users/suggestions");
+ const container =$("suggestedUsers");
+ if(!users || !container) return;
+ container.innerHTML = "";
+ const fragment =document.createDocumentFragment();
+ users.forEach(u => {
+  const div =document.createElement("div");
+  div.className ="suggestion-item";
+  const name =document.createElement("p");
+  name.textContent =u.name || "User";
+  const btn =document.createElement("button");
+  btn.textContent ="Follow";
+  btn.addEventListener("click",() => followUser(u._id));
+  div.append(name, btn);
+  fragment.appendChild(div);
+ });
+ container.appendChild(fragment);
 }
 
 window.followUser = async (id) => {
   await apiPost(`/users/follow/${id}`);
   loadSuggestedUsers();
 };
-
 window.logout = () => {
-  socket._visitorBound = false;
-  socket.disconnect();
-  clearAuth();
-  window.location = "/auth/login.html";
+ cleanupSocket();
+ socket.disconnect();
+ clearAuth();
+ window.location = "/auth/login.html";
 };
 
 function capitalize(str) {
@@ -864,73 +1041,135 @@ function capitalize(str) {
 }
 
 async function trackProfileVisit(id) {
+  const key =`viewed_${id}_${new Date().toDateString()}`;
+  if (sessionStorage.getItem(key)) {
+    return;
+  }
+
   try {
     await apiPost(`/users/view/${id}`);
+    sessionStorage.setItem(key, "true");
   } catch (err) {
-    console.error("Visitor tracking failed", err);
+    console.error("Visitor tracking failed",err);
   }
 }
 
 
 let badge = null;
-
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   badge = document.getElementById("notificationBadge");
+  try {
+    await requireAuth();
+    await initProfilePage();
+    await loadCount();
+  } catch (err) {
+    console.error(err);
+    window.location ="/auth/login.html";
+  }
 });
 
 async function loadCount() {
-  if (!badge) return;
   try {
-    const res = await authFetch("/api/notifications/unread-count");
-    const data = await res.json();
-    badge.innerText = data.count || "";
+    const data = await apiGet("/notifications/unread-count");
+    if (badge) {
+      badge.innerText =data.count > 0? data.count: "";
+    }
   } catch (err) {
-    console.error(err);
+    console.error("Notification count error:",err);
   }
 }
 
 
-window.createPost = async function () {
-  const content = $("postContent")?.value.trim();
-  const imageFile = $("postImage")?.files[0];
+function cleanupSocket(){
+ socket.off("connect");
+ socket.off("disconnect");
+ socket.off("connect_error");
+ socket.off("newPost");
+ socket.off("newVisitor");
+ socket.off("notificationUpdate");
+ socket.off("postReactionUpdate");
+}
 
-  if (!content && !imageFile) {
-    return alert("Write something or select an image");
-  }
+window.addEventListener("offline",()=>{showToast("You are offline");});
+window.addEventListener("online",()=>{showToast("Back online","success");});
 
-  const formData = new FormData();
 
-  if (content) {
-    formData.append("content", content);
-  }
+async function safeRequest(fn,fallback = null){
+ try{
+  return await fn();
+ }catch(err){
+  console.error(err);
+  return fallback;
+ }
+}
 
-  if (imageFile) {
-    formData.append("image", imageFile);
-  }
+function updateNetworkStatus(){
+ const el =$("networkStatus");
+ if(!el) return;
+ if(navigator.onLine){
+  el.textContent = "🟢 Online";
+ }else{
+  el.textContent ="🔴 Offline";
+ }
+}
 
-  try {
-    const res = await fetch("/api/posts", {
-      method: "POST",
-      headers: {
-        Authorization:
-          "Bearer " + localStorage.getItem("accessToken")
-      },
-      body: formData
+window.addEventListener("online",updateNetworkStatus);
+window.addEventListener("offline",updateNetworkStatus);
+updateNetworkStatus();
+
+
+function showToast( message,type = "info"){
+ const toast =document.createElement("div");
+ toast.className =`toast toast-${type}`;
+ toast.textContent =message;
+ toastContainer.appendChild(toast);
+ requestAnimationFrame(() => {toast.classList.add("show");});
+ setTimeout(() => {
+  toast.classList.remove("show");
+  setTimeout(() => {toast.remove();},300);
+ },3000);
+}
+
+
+function disableProfileEditing() {
+
+  document.querySelectorAll(".edit-btn, .edit-profile-btn").forEach(el => {
+      el.style.display = "none";
     });
 
-    const data = await res.json();
+  document.querySelectorAll(".form-inline").forEach(el => {
+      el.style.display = "none";
+    });
 
-    if (!res.ok) {
-      throw new Error(data.message || "Post creation failed");
-    }
 
-    $("postContent").value = "";
-    $("postImage").value = "";
+  const createPostCard = document.querySelector(  ".create-post-card" );
 
-    //await loadFeed();
-
-  } catch (err) {
-    console.error("❌ Create post failed:", err);
-    alert(err.message);
+  if (createPostCard) {
+    createPostCard.style.display = "none";
   }
-};
+
+
+  document.querySelectorAll(  ".editable-card input, .editable-card textarea")
+    .forEach(el => {
+      el.readOnly = true;
+      el.disabled = true;
+    });
+
+  
+  document .querySelectorAll( ".editable-card button").forEach(btn => {
+      btn.style.display = "none";
+    });
+
+  
+  [
+    "avatarUpload",
+    "coverUpload",
+    "resumeUpload"
+  ].forEach(id => {
+    const el =document.getElementById(id);
+
+    if (el) {
+      el.style.display = "none";
+    }
+  });
+}

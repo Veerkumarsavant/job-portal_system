@@ -15,7 +15,8 @@ const {
   deleteJob,
   updateJob,
   getJobApplicants,
-  getRecruiterJobs
+  getRecruiterJobs,
+  updateApplicationStatus
 } = require("../controllers/jobController");
 
 const { recommendJobs } = require("../controllers/recommendationController");
@@ -35,6 +36,7 @@ router.post("/notify-match/:id", protect, notifyJobMatch);
 router.put("/:id", protect, updateJob);
 router.delete("/:id", protect, deleteJob);
 router.get("/applicants/:jobId", protect, getJobApplicants);
+router.put("/:jobId/applicants/:userId/status",protect,updateApplicationStatus);
 router.get("/recruiter", protect, getRecruiterJobs);
 
 module.exports = router;

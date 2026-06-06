@@ -4,10 +4,7 @@ const router = express.Router();
 const ctrl = require("../controllers/notificationController");
 const { protect } = require("../middleware/authMiddleware");
 
-/* ================= PROTECTED ================= */
 router.use(protect);
-
-/* ================= ROUTES ================= */
 
 router.get("/", ctrl.getNotifications);
 

@@ -4,60 +4,26 @@
 <meta charset="UTF-8">
 <title>Connections | ProConnect</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <link rel="stylesheet" href="../css/connections.css">
 </head>
-
 <body>
-
 <header class="navbar">
-  <div class="nav-left">
-    <h2>Connections</h2>
-  </div>
-
-  <div class="nav-right">
+  <div class="nav-left"><h2>Connections</h2></div>
+  <nav class="nav-right" aria-label="Page Navigation"></nav>
     <a href="feed.html" class="back-btn">← Back to Feed</a>
-
-    <!-- ✅ FIXED STATUS -->
-    <div id="socketStatus"
-         class="status offline"
-         role="status"
-         aria-live="polite">
-      ● Connecting...
-    </div>
+    <div id="socketStatus" class="status offline" role="status" aria-live="polite">● Connecting...</div>
   </div>
 </header>
 
 <main class="container">
-
-  <!-- 🔍 SEARCH -->
   <section class="card">
-    <input
-      type="text"
-      id="connectionSearch"
-      placeholder="Search connections..."
-      class="search-input"
-      aria-label="Search connections"
-    >
-
-    <div id="searchEmpty"
-         class="empty-state"
-         style="display:none;">
-      No results found
-    </div>
+    <input type="text"id="connectionSearch"placeholder="Search connections..."class="search-input"aria-label="Search connections">
+    <div id="searchEmpty"class="empty-state"style="display:none;">No results found</div>
   </section>
-
-  <!-- 📩 REQUESTS -->
   <section class="card">
     <h3>Pending Requests</h3>
-
     <div id="requestsList"></div>
-
-    <div id="pendingEmpty"
-         class="empty-state"
-         style="display:none;">
-      No pending requests.
-    </div>
+    <div id="pendingEmpty"class="empty-state"style="display:none;">No pending requests.</div>
   </section>
 
   <section class="card">
@@ -72,19 +38,12 @@
 
   <section class="card">
     <h3>People You May Know</h3>
-
     <div id="suggestions"></div>
-
-    <div id="suggestionsEmpty"
-         class="empty-state"
-         style="display:none;">
-      No suggestions available.
+    <div id="suggestionsEmpty" class="empty-state" style="display:none;"> No suggestions available.
     </div>
   </section>
-
 </main>
 
-<!-- ✅ SCRIPT ORDER (IMPORTANT) -->
 <script src="/js/config.js" defer></script>
 <script src="/js/auth.js" defer></script>
 <script src="/js/utils/api.js" defer></script>

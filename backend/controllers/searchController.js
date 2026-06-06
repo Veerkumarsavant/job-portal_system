@@ -28,7 +28,7 @@ const globalSearch = async (req, res) => {
           { "skills.name": regex }
         ]
       })
-      .select("name headline avatar skills")
+      .select("_id name headline avatar skills")
       .limit(10)
       .lean(),
 
@@ -43,7 +43,8 @@ const globalSearch = async (req, res) => {
         $or: [
           { title: regex },
           { company: regex },
-          { location: regex }
+          { location: regex },
+          { skillsRequired: regex }
         ]
       })
       .select("title company location skillsRequired")

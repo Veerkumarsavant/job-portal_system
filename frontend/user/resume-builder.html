@@ -1,113 +1,263 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Resume Builder | ProConnect</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="../css/global.css">
-  <link rel="stylesheet" href="../css/builder.css">
+<meta charset="UTF-8">
+<title>Advanced Resume Builder | ProConnect</title>
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="description" content="Create professional AI-powered resumes with ATS optimization.">
+<link rel="stylesheet"href="../css/builder.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
 <div class="builder-app">
   <aside class="builder-sidebar">
-    <h2>ProConnect</h2>
-    <nav>
-      <a href="dashboard.html">Dashboard</a>
-      <a class="active">Resume Builder</a>
-      <a href="resume-history.html">History</a>
-    </nav>
-  </aside>
-  <div class="builder-main">
-    <header class="builder-topbar">
-      <div>
-        <strong>Resume Builder</strong>
-        <span id="autoSaveStatus" class="status">Saved</span>
-        <span id="collabStatus" class="status live">🟢 Live</span>
+    <div>
+      <h2>ProConnect</h2>
+      <nav>
+        <a class="active">Resume Builder</a>
+        <a href="#">Templates</a>
+        <a href="#">Analytics</a>
+      </nav>
+    </div>
+    <div class="sidebar-footer">
+      <div class="premium-card">
+        <h4>AI Resume Pro</h4>
+        <p>Optimize resumes for recruiters and ATS systems.</p>
       </div>
-      <div>
-        <button id="themeToggle" class="btn-icon">🌙</button>
-        <button id="logoutBtn" class="btn-danger">Logout</button>
+    </div>
+  </aside>
+  <main class="builder-main">
+    <header class="builder-topbar">
+      <div class="topbar-left">
+        <strong>AI Resume Builder</strong>
+        <span id="autoSaveStatus" class="status">Saved</span>
+        <span class="status live">🟢 Live Sync</span>
+      </div>
+      <div class="topbar-right">
+        <button id="themeToggle" class="btn-icon" aria-label="Toggle Theme"> 🌙</button>
       </div>
     </header>
     <div class="builder-content">
-      <div class="editor-panel">
+      <section class="editor-panel">
         <div class="card">
-          <label>Template</label>
-          <select id="templateSelect">
-            <option value="modern">Modern</option>
-            <option value="corporate">Corporate</option>
-            <option value="tech">Tech</option>
-          </select>
-        </div>
-        <div class="card">
-          <h3>Sections (Drag to Reorder)</h3>
-          <div id="sectionsContainer" class="sections-container">
-            <div class="section-block" draggable="true" data-section="basic">Basic Information</div>
-            <div class="section-block" draggable="true" data-section="summary">Summary</div>
-            <div class="section-block" draggable="true" data-section="skills">Skills</div>
-            <input type="file" id="resumeFile" accept=".pdf,.doc,.docx">
-            <button onclick="uploadResume()">Upload Resume</button>
-          </div>
-        </div>
-        <div class="card">
-          <h3>Basic Information</h3>
+          <h3>Personal Information</h3>
           <input id="nameInput" placeholder="Full Name">
           <input id="titleInput" placeholder="Professional Title">
+          <input id="emailInput" placeholder="Email">
+          <input id="phoneInput" placeholder="Phone Number">
+          <input id="locationInput" placeholder="Location">
+          <input id="linkedinInput" placeholder="LinkedIn URL">
+          <input id="githubInput"placeholder="GitHub URL">
         </div>
         <div class="card">
-          <h3>Summary</h3>
-          <textarea id="summaryInput" rows="4"></textarea>
+          <h3> Professional Summary</h3>
+          <textarea id="summaryInput" rows="5" placeholder=" Write professional summary..."></textarea>
           <button id="rewriteBtn" class="btn-primary">🤖 AI Rewrite</button>
-        </div>>
-        <div class="card">
-          <h3>Skills</h3>
-          <input id="skillsInput" placeholder="JavaScript, Node.js, React">
         </div>
         <div class="card">
-          <h3>Resume Score</h3>
-          <div class="progress-container">
-            <div id="scoreBar"></div>
+          <h3> Skills</h3>
+          <input id="skillsInput" placeholder="React,Node.js,MongoDB,etc."> ">
+        </div>
+
+        <div class="card">
+
+          <h3>
+            Experience
+          </h3>
+
+          <div id="experienceContainer"></div>
+
+          <button
+            id="addExperienceBtn"
+            class="btn-primary"
+          >
+            + Add Experience
+          </button>
+
+        </div>
+        <div class="card">
+
+          <h3>
+            Education
+          </h3>
+
+          <div id="educationContainer"></div>
+
+          <button
+            id="addEducationBtn"
+            class="btn-primary"
+          >
+            + Add Education
+          </button>
+
+        </div>
+        <div class="card">
+
+          <h3>
+            Projects
+          </h3>
+
+          <div id="projectsContainer"></div>
+
+          <button
+            id="addProjectBtn"
+            class="btn-primary"
+          >
+            + Add Project
+          </button>
+
+        </div>
+        <div class="card">
+
+          <h3>
+            Certifications
+          </h3>
+
+          <div id="certificationContainer"></div>
+
+          <button
+            id="addCertificationBtn"
+            class="btn-primary"
+          >
+            + Add Certification
+          </button>
+
+        </div>
+        <div class="card">
+
+          <h3>
+            ATS Analyzer
+          </h3>
+
+          <input
+            id="targetRoleInput"
+            placeholder="
+              Target Role
+            "
+          >
+
+          <textarea
+            id="jobDescriptionInput"
+            rows="6"
+            placeholder="
+              Paste job description here...
+            "
+          ></textarea>
+
+          <button
+            id="analyzeJobBtn"
+            class="btn-primary"
+          >
+            🎯 Analyze ATS Match
+          </button>
+
+          <div class="ats-score-box">
+
+            <strong>
+              ATS Match:
+            </strong>
+
+            <span id="atsMatch">
+              0%
+            </span>
+
           </div>
-          <p id="scorePercent">0%</p>
+
         </div>
-        <div class="builder-actions">
-          <button id="downloadBtn" class="btn-primary">⬇ Download PDF</button>
-          <button id="shareBtn" class="btn-secondary">🔗 Public Share</button>
+        <div class="card">
+
+          <h3>
+            AI Cover Letter
+          </h3>
+
+          <textarea
+            id="coverLetterPreview"
+            rows="8"
+            placeholder="
+              Generated cover letter...
+            "
+          ></textarea>
+
+          <button
+            id="generateCoverBtn"
+            class="btn-primary"
+          >
+            ✨ Generate Cover Letter
+          </button>
+
         </div>
-      </div>
-      <div class="preview-panel">
+
+        <div class="card">
+
+          <h3>
+            Upload Resume
+          </h3>
+
+          <input type="file"id="resumeFile"accept=".pdf,.doc,.docx">
+          <button id="uploadBtn" class="btn-primary">  Upload Resume</button>
+
+        </div>
+
+        <div class="card">
+
+          <h3> Resume Score</h3>
+
+          <div class="progress-container">
+
+            <div id="scoreBar"></div>
+
+          </div>
+
+          <p id="scorePercent">
+            0%
+          </p>
+
+        </div>
+        <div class="card">
+          <h3>Quick Actions</h3>
+          <div class="quick-actions">
+            <button id="downloadBtn" class="btn-primary">⬇ Download PDF</button>
+            <button id="shareBtn" class="btn-secondary"> 🔗 Share Resume</button>
+            <button id="duplicateResumeBtn" class="btn-secondary">  📄 Duplicate Resume</button>
+            <button id="printResumeBtn" class="btn-secondary">🖨 Print Resume</button>
+            <button id="clearResumeBtn" class="btn-danger">  🗑 Clear Resume</button>
+          </div>
+        </div>
+      </section>
+      <section class="preview-panel">
         <div class="preview-header">
-          <h3>Live Preview</h3>
+          <h3> Live Resume Preview </h3>
+          <span class="preview-badge"> AI Optimized</span>
         </div>
-        <div id="preview" class="resume-preview modern"></div>
-        <div class="version-history card">
-          <h4>Version Timeline</h4>
-          <div id="versionTimeline"></div>
+        <div id="resumepreview" class="resume-preview modern"></div>
+        <div class="card">
+          <h3>Version Timeline</h3>
+          <div id="versionTimeline"><p> No versions yet</p></div>
         </div>
-      </div>
+      </section>
     </div>
-  </div>
+  </main>
 </div>
-<input type="file" id="profileUpload">
-<script src="http://localhost:5000/socket.io/socket.io.js"></script>
 <script src="../js/core/api.js"></script>
-<script src="../js/core/auth.js"></script>
-<script src="../js/core/socket.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="../js/user/builder.js"></script>
 <script>
-const themeBtn = document.getElementById("themeToggle");
-const logoutBtn = document.getElementById("logoutBtn");
+
+const themeToggle =
+  document.getElementById(
+    "themeToggle"
+  );
+
 if (localStorage.getItem("theme") === "dark") {
   document.body.classList.add("dark");
 }
-themeBtn.onclick = () => {
+
+themeToggle.onclick = () => {
   document.body.classList.toggle("dark");
-  localStorage.setItem(
-    "theme",
-    document.body.classList.contains("dark") ? "dark" : "light"
-  );
+  localStorage.setItem("theme",document.body.classList.contains("dark")? "dark": "light");
 };
-logoutBtn.onclick = logout;
 </script>
 </body>
 </html>

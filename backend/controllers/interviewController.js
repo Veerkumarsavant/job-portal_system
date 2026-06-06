@@ -43,7 +43,7 @@ const createInterview = async (req, res) => {
       link: "/pages/interviews.html"
     });
     try {
-      await sendInterviewEmail(candidate.email, job.title, date);
+      await sendInterviewEmail(candidate.email, candidate.name, job.title, date);
     } catch (err) {
       console.warn("Email failed:", err.message);
     }

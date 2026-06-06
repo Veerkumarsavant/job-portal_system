@@ -35,7 +35,7 @@ const applyJob = async (req, res) => {
     });
 
     const populated = await Application.findById(application._id)
-      .populate("applicant", "name email avatar headline")
+      .populate("applicant", "name email avatar headline resume")
       .lean();
 
     const io = req.app.get("io");
@@ -91,7 +91,10 @@ const getApplicationsForRecruiter = async (req, res) => {
     const jobIds = jobs.map(j => j._id);
 
     const applications = await Application.find({ job: { $in: jobIds } })
-      .populate("applicant", "name email")
+      .populate(
+  "applicant",
+  "name email avatar headline resume"
+)
       .populate("job", "title company location")
       .sort({ createdAt: -1 })
       .lean();
@@ -118,14 +121,28 @@ const updateApplicationStatus = async (req, res) => {
       return res.status(400).json({ message: "Invalid application ID" });
     }
 
-    if (!["accepted", "rejected"].includes(status)) {
-      return res.status(400).json({ message: "Invalid status" });
-    }
+    if (
+  ![
+    "applied",
+    "shortlisted",
+    "accepted",
+    "rejected"
+  ].includes(status)
+) {
+
+  return res.status(400).json({
+    message: "Invalid status"
+  });
+
+}
 
     const application = await Application
       .findById(id)
       .populate("job", "createdBy title")
-      .populate("applicant", "name email")
+      .populate(
+  "applicant",
+  "name email avatar headline resume"
+)
       .lean();
 
     if (!application) {
@@ -144,8 +161,8 @@ const updateApplicationStatus = async (req, res) => {
       { status },
       { new: true }
     )
-      .populate("applicant", "name email avatar headline")
-      .populate("job", "title")
+      .populate("applicant", "name email avatar headline resume")
+      .populate("job", "title createdBy")
       .lean();
 
     const io = req.app.get("io");
@@ -192,7 +209,10 @@ const getApplicationsByJob = async (req, res) => {
     }
 
     const applications = await Application.find({ job: jobId })
-      .populate("applicant", "name email")
+      .populate(
+  "applicant",
+  "name email avatar headline resume"
+)
       .populate("job", "title")
       .sort({ createdAt: -1 })
       .lean();

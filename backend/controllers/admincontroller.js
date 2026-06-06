@@ -123,18 +123,124 @@ exports.deletePost = async (req, res) => {
 };
 
 exports.getAnalytics = async (req, res) => {
+
   try {
-    const users = await User.countDocuments();
-    const posts = await Post.countDocuments();
-    const jobs = await Job.countDocuments();
+
+    const days =
+      Number(req.query.days) || 30;
+
+    const startDate = new Date();
+
+    startDate.setDate(
+      startDate.getDate() - days
+    );
+
+  
+
+    const totalUsers =
+      await User.countDocuments({
+        createdAt: { $gte: startDate }
+      });
+
+    const totalPosts =
+      await Post.countDocuments({
+        createdAt: { $gte: startDate }
+      });
+
+    const totalJobs =
+      await Job.countDocuments({
+        createdAt: { $gte: startDate }
+      });
+
+   
+
+    const userGrowth =
+      await User.aggregate([
+
+        {
+          $match: {
+            createdAt: {
+              $gte: startDate
+            }
+          }
+        },
+
+        {
+          $group: {
+            _id: {
+              $dateToString: {
+                format: "%Y-%m-%d",
+                date: "$createdAt"
+              }
+            },
+            count: {
+              $sum: 1
+            }
+          }
+        },
+
+        {
+          $sort: {
+            _id: 1
+          }
+        }
+
+      ]);
+
+   
+
+    const aiUsage = [
+      {
+        _id: "Resume AI",
+        count: 120
+      },
+      {
+        _id: "Job Match",
+        count: 80
+      },
+      {
+        _id: "Chat Assistant",
+        count: 65
+      }
+    ];
+
+   
+
+    const revenue = [
+      {
+        _id: "Week 1",
+        total: 500
+      },
+      {
+        _id: "Week 2",
+        total: 1200
+      },
+      {
+        _id: "Week 3",
+        total: 2200
+      }
+    ];
+
     res.json({
-      totalUsers: users,
-      totalPosts: posts,
-      totalJobs: jobs
+
+      totalUsers,
+      totalPosts,
+      totalJobs,
+
+      userGrowth,
+      aiUsage,
+      revenue
+
     });
+
   } catch (err) {
+
+    console.error(err);
+
     res.status(500).json({
       message: "Failed to fetch analytics"
     });
+
   }
+
 };

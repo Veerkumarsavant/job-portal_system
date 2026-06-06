@@ -101,6 +101,31 @@ const getFeed = async (req, res) => {
     res.status(500).json({ message: "Feed error" });
   }
 };
+
+/*
+const User = require("../models/User");
+const { calculateAIScore } = require("../utils/aiScore");
+
+exports.getFeed = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+
+    const posts = await Post.find()
+      .populate("author")
+      .sort({ createdAt: -1 });
+
+    const rankedPosts = posts
+      .map(post => ({
+        post,
+        aiScore: calculateAIScore(user, post)
+      }))
+      .sort((a, b) => b.aiScore - a.aiScore);
+
+    res.json(rankedPosts);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};*/
 const getTrending = async (req, res) => {
   try {
 

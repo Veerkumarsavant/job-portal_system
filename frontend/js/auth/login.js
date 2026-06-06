@@ -9,17 +9,14 @@
   if (!token) return;
 
   try {
-    // ✅ authFetch should return JSON user (or null)
     const data = await authFetch("/auth/me");
 
     if (!data) return;
 
-    // ✅ handle both shapes safely
     const user = data.user || data;
 
     if (!user) return;
 
-    // ✅ keep storage in sync
     localStorage.setItem("user", JSON.stringify(user));
 
     const role = (user.role || "").toLowerCase();
@@ -44,7 +41,7 @@
 function googleLogin(){
   window.location.href = "/api/auth/google";
 }
-/* ================= ELEMENTS ================= */
+
 
 const form = document.getElementById("loginForm");
 const emailInput = document.getElementById("email");
@@ -58,14 +55,13 @@ const spinner = document.getElementById("spinner");
 
 const successOverlay = document.getElementById("successOverlay");
 
-/* ================= PASSWORD TOGGLE ================= */
 
 document.getElementById("togglePassword")?.addEventListener("click", () => {
   passwordInput.type =
     passwordInput.type === "password" ? "text" : "password";
 });
 
-/* ================= LOGIN ================= */
+
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -100,17 +96,17 @@ form.addEventListener("submit", async (e) => {
       throw new Error(data.message || "Login failed");
     }
 
-    /* ================= SAVE ================= */
+  
 
     localStorage.setItem("accessToken", data.accessToken);
     localStorage.setItem("user", JSON.stringify(data.user));
 
-    /* ================= SUCCESS UI ================= */
+   
 
     document.querySelector(".auth-wrapper")?.classList.add("hidden");
     successOverlay?.classList.remove("hidden");
 
-    /* ================= REDIRECT ================= */
+  
 
     setTimeout(() => {
   const role = (data.user?.role || "user")

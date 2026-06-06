@@ -1,56 +1,49 @@
 const API = "http://localhost:5000/api";
 
-function getToken() {
-  return localStorage.getItem("accessToken");
-}
+const token = localStorage.getItem("accessToken");
 
-function redirectToLogin() {
+if (!token) {
   window.location.href = "/auth/login.html";
 }
 
-const token = getToken();
-if (!token) redirectToLogin();
+let socket,
+  growthChart,
+  statusChart,
+  aiChart,
+  funnelChart,
+  refreshInterval;
 
-/* ================= STATE ================= */
+const $ = id => document.getElementById(id);
 
-let socket = null;
-let growthChart = null;
-let statusChart = null;
-let aiChart = null;
-let funnelChart = null;
-let refreshInterval = null;
+const dateRange = $("dateRange");
+const jobFilter = $("jobFilter");
+const loadingOverlay = $("loadingOverlay");
+const applicationsEl = $("totalApplicants");
 
-let dateRange, jobFilter, loadingOverlay, applicationsEl;
-let selectedRange = null;
 let lastToastTime = 0;
 
-/* ================= INIT ================= */
-
-document.addEventListener("DOMContentLoaded", () => {
-  dateRange = document.getElementById("dateRange");
-  jobFilter = document.getElementById("jobFilter");
-  loadingOverlay = document.getElementById("loadingOverlay");
-  applicationsEl = document.getElementById("totalApplicants");
-
+document.addEventListener("DOMContentLoaded", async () => {
   initSocket();
   initEvents();
-  loadJobs();
-  loadAnalytics();
+
+  await loadJobs();
+  await loadAnalytics();
+
   startAutoRefresh();
 });
 
-/* ================= SOCKET ================= */
-
 function initSocket() {
+
   socket = io("http://localhost:5000", {
-    auth: { token }
+    auth: { token },
+    transports: ["websocket"]
   });
 
   socket.on("connect", () => {
-    console.log("✅ Socket connected:", socket.id);
+    console.log("✅ Socket:", socket.id);
   });
 
-  socket.on("newApplicant", (data) => {
+  socket.on("newApplicant", data => {
     handleRealtimeUpdate({
       type: "newApplicant",
       jobTitle: data?.job?.title || "Job"
@@ -58,140 +51,173 @@ function initSocket() {
   });
 
   socket.on("applicationStatusUpdated", () => {
-    handleRealtimeUpdate({ type: "statusUpdate" });
+    handleRealtimeUpdate({
+      type: "statusUpdate"
+    });
   });
 }
-
-/* ================= EVENTS ================= */
 
 function initEvents() {
-  dateRange?.addEventListener("change", loadAnalytics);
-  jobFilter?.addEventListener("change", loadAnalytics);
 
-  window.addEventListener("beforeunload", () => {
-    if (refreshInterval) clearInterval(refreshInterval);
-  });
+  dateRange?.addEventListener("change",loadAnalytics);
+  jobFilter?.addEventListener("change",loadAnalytics);
+  window.addEventListener( "beforeunload", () => {
+      clearInterval(refreshInterval);
+      if (socket?.connected) {
+        socket.disconnect();
+      }
+    }
+  );
 }
-
-/* ================= AUTO REFRESH ================= */
 
 function startAutoRefresh() {
-  if (refreshInterval) clearInterval(refreshInterval);
-  refreshInterval = setInterval(loadAnalytics, 30000);
-}
+  clearInterval(refreshInterval);
+  refreshInterval = setInterval(() => {
+  if (!document.hidden) {
+    loadAnalytics();
+  }
 
-/* ================= API ================= */
+}, 30000);
+}
 
 async function apiFetch(url) {
   try {
     const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` }
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
     });
 
     if (res.status === 401) {
-      redirectToLogin();
+      window.location.href ="/auth/login.html";
       return null;
     }
 
     if (!res.ok) return null;
-
     return await res.json();
-  } catch {
+  } catch (err) {
+    console.error(err);
     return null;
   }
 }
 
-/* ================= LOADING ================= */
-
 function showLoading(state) {
   if (!loadingOverlay) return;
-  loadingOverlay.style.display = state ? "flex" : "none";
-}
 
-/* ================= LOAD JOBS ================= */
+  loadingOverlay.style.display =state ? "flex" : "none";
+}
 
 async function loadJobs() {
   const jobs = await apiFetch(`${API}/jobs/my`);
   if (!jobs || !jobFilter) return;
-
-  jobFilter.innerHTML = `<option value="all">All Jobs</option>`;
-
+  jobFilter.innerHTML =`<option value="all">All Jobs</option>`;
   jobs.forEach(job => {
-    const opt = document.createElement("option");
+    const opt =document.createElement("option");
     opt.value = job._id;
     opt.textContent = job.title;
     jobFilter.appendChild(opt);
   });
 }
 
-/* ================= ANALYTICS ================= */
-
 async function loadAnalytics() {
   try {
     showLoading(true);
-
     const appsRes = await apiFetch(`${API}/applications/recruiter`);
-    const stats = await apiFetch(`${API}/recruiter/stats`);
+    const stats = await apiFetch(`${API}/recruiter/stats` );
 
     if (!appsRes || !stats) return;
 
-    const apps = appsRes.data || [];
-    let filteredApps = [...apps];
+    let apps = appsRes.data || [];
 
-    /* ===== DATE FILTER ===== */
     if (dateRange?.value) {
-      const days = parseInt(dateRange.value);
-      const cutoff = new Date();
-      cutoff.setDate(cutoff.getDate() - days);
 
-      filteredApps = filteredApps.filter(a =>
-        new Date(a.createdAt) >= cutoff
+     const days =
+  Number(dateRange.value) || 30;
+
+const cutoff =
+  new Date(Date.now() - (
+    days * 24 * 60 * 60 * 1000
+  ));
+
+      apps = apps.filter(a => {
+
+  if (!a.createdAt) {
+    return false;
+  }
+
+  return (
+    new Date(a.createdAt).getTime() >=
+    cutoff.getTime()
+  );
+
+});
+    }
+
+    if (
+      jobFilter?.value !== "all"
+    ) {
+
+      apps = apps.filter(
+        a =>
+          a.job?._id ===
+          jobFilter.value
       );
     }
 
-    /* ===== JOB FILTER ===== */
-    if (jobFilter?.value !== "all") {
-      filteredApps = filteredApps.filter(
-        a => a.job?._id === jobFilter.value
-      );
-    }
+    const total = apps.length;
 
-    if (!filteredApps.length) {
-      updateMetrics({
-        totalApplicants: 0,
-        applied: 0,
-        accepted: 0,
-        rejected: 0,
-        conversion: 0
-      });
-      return;
-    }
+    const applied = apps.filter(
+  a =>
+    a.status?.toLowerCase() === "applied"
+).length;
 
-    /* ===== STATUS FIX ===== */
-    const totalApplicants = filteredApps.length;
-    const applied = filteredApps.filter(a => a.status === "applied").length;
-    const accepted = filteredApps.filter(a => a.status === "accepted").length;
-    const rejected = filteredApps.filter(a => a.status === "rejected").length;
+const accepted = apps.filter(
+  a =>
+    a.status?.toLowerCase() === "accepted"
+).length;
 
-    const conversion = Math.round((accepted / totalApplicants) * 100);
+const rejected = apps.filter(
+  a =>
+    a.status?.toLowerCase() === "rejected"
+).length;
+    const conversion =
+      total > 0
+        ? Math.round(
+            (accepted / total) * 100
+          )
+        : 0;
 
     const data = {
-      totalApplicants,
+      totalApplicants: total,
       applied,
       accepted,
       rejected,
       conversion,
-      growth: buildGrowth(filteredApps),
+      growth: buildGrowth(apps),
       status: {
         Applied: applied,
         Accepted: accepted,
         Rejected: rejected
       },
+
       aiUsage: {
-        labels: ["Used AI", "Not Used"],
-        values: [stats.aiUsed || 0, stats.aiNotUsed || 0]
+        labels: [
+          "Used AI",
+          "Not Used"
+        ],
+
+        values: [
+          stats.aiUsed || 0,
+          stats.aiNotUsed || 0
+        ]
       },
-      funnel: [totalApplicants, applied, accepted, stats.hired || 0]
+
+      funnel: [
+        total,
+        applied,
+        accepted,
+        stats.hired || 0
+      ]
     };
 
     updateMetrics(data);
@@ -202,159 +228,308 @@ async function loadAnalytics() {
   }
 }
 
-/* ================= METRICS ================= */
-
 function animateNumber(el, target) {
   if (!el) return;
 
   let start = parseInt(el.innerText) || 0;
-  const duration = 400;
   const startTime = performance.now();
+  function update(now) {
+    const progress = Math.min((now - startTime) / 400, 1);
+    el.innerText = Math.floor(
+      start +
+      (target - start) * progress
+    );
 
-  function update(time) {
-    const progress = Math.min((time - startTime) / duration, 1);
-    el.innerText = Math.floor(start + (target - start) * progress);
-    if (progress < 1) requestAnimationFrame(update);
+    if (progress < 1) {
+      requestAnimationFrame(update);
+    }
   }
 
   requestAnimationFrame(update);
 }
 
 function updateMetrics(data) {
-  animateNumber(applicationsEl, data.totalApplicants);
-  animateNumber(document.getElementById("scheduledCount"), data.applied);
-  animateNumber(document.getElementById("completedCount"), data.accepted);
 
-  document.getElementById("conversionRate").innerText =
+  animateNumber(
+    applicationsEl,
+    data.totalApplicants
+  );
+
+  animateNumber(
+    $("scheduledCount"),
+    data.applied
+  );
+
+  animateNumber(
+    $("completedCount"),
+    data.accepted
+  );
+
+  $("conversionRate").innerText =
     data.conversion + "%";
 }
 
-/* ================= CHARTS ================= */
+const chartOptions = {
+  responsive: true,
+  maintainAspectRatio: false
+};
 
-const chartOptions = { responsive: true, maintainAspectRatio: false };
+function renderFunnelChart(funnel) {
 
-function renderGrowthChart(growth) {
-  const ctx = document.getElementById("growthChart");
-  if (!ctx || !growth) return;
+  const ctx =
+    document.getElementById(
+      "funnelChart"
+    );
 
-  if (!growthChart) {
-    growthChart = new Chart(ctx, {
-      type: "line",
-      data: {
-        labels: growth.labels,
-        datasets: [{ data: growth.values }]
-      },
-      options: chartOptions
-    });
-  } else {
-    growthChart.data.labels = growth.labels;
-    growthChart.data.datasets[0].data = growth.values;
-    growthChart.update();
-  }
-}
-
-function renderStatusChart(status) {
-  const ctx = document.getElementById("statusChart");
   if (!ctx) return;
 
-  const values = [status.Applied, status.Accepted, status.Rejected];
+  const values = [
+    Number(funnel[0]) || 0,
+    Number(funnel[1]) || 0,
+    Number(funnel[2]) || 0,
+    Number(funnel[3]) || 0
+  ];
+
+  if (funnelChart) {
+    funnelChart.destroy();
+  }
+
+  funnelChart = new Chart(ctx, {
+
+    type: "bar",
+
+    data: {
+
+      labels: [
+        "Applicants",
+        "Applied",
+        "Accepted",
+        "Hired"
+      ],
+
+      datasets: [{
+        label: "Hiring Funnel",
+        data: values,
+        borderWidth: 1
+      }]
+    },
+
+    options: {
+
+      responsive: true,
+
+      maintainAspectRatio: false,
+
+      indexAxis: "y",
+
+      scales: {
+        x: {
+          beginAtZero: true
+        }
+      },
+
+      plugins: {
+        legend: {
+          display: false
+        }
+      }
+    }
+  });
+}
+
+function renderGrowthChart(growth) {
+
+  const ctx =
+    document.getElementById(
+      "growthChart"
+    );
+
+  if (!ctx || !growth) return;
+
+  if (growthChart) {
+    growthChart.destroy();
+  }
+
+  growthChart = new Chart(ctx, {
+
+    type: "line",
+
+    data: {
+
+      labels: growth.labels,
+
+      datasets: [{
+        label: "Applicants",
+        data: growth.values,
+        tension: 0.4,
+        fill: true
+      }]
+    },
+
+    options: {
+
+      responsive: true,
+
+      maintainAspectRatio: false,
+
+      plugins: {
+        legend: {
+          display: false
+        }
+      },
+
+      scales: {
+        y: {
+          beginAtZero: true
+        }
+      }
+    }
+  });
+}
+function renderStatusChart(status) {
+
+  const ctx = $("statusChart");
+
+  if (!ctx) return;
+
+  const values = [
+    status.Applied,
+    status.Accepted,
+    status.Rejected
+  ];
 
   if (!statusChart) {
+
     statusChart = new Chart(ctx, {
       type: "doughnut",
       data: {
-        labels: ["Applied", "Accepted", "Rejected"],
-        datasets: [{ data: values }]
+        labels: [
+          "Applied",
+          "Accepted",
+          "Rejected"
+        ],
+        datasets: [{
+          data: values
+        }]
       },
       options: chartOptions
     });
+
   } else {
-    statusChart.data.datasets[0].data = values;
+
+    statusChart.data.datasets[0].data =
+      values;
+
     statusChart.update();
   }
 }
 
 function renderAIChart(ai) {
-  const ctx = document.getElementById("aiChart");
+
+  const ctx = $("aiChart");
+
   if (!ctx) return;
 
   if (!aiChart) {
+
     aiChart = new Chart(ctx, {
       type: "bar",
-      data: { labels: ai.labels, datasets: [{ data: ai.values }] },
+      data: {
+        labels: ai.labels,
+        datasets: [{
+          data: ai.values
+        }]
+      },
       options: chartOptions
     });
+
   } else {
-    aiChart.data.datasets[0].data = ai.values;
+
+    aiChart.data.datasets[0].data =
+      ai.values;
+
     aiChart.update();
   }
 }
 
-function renderFunnelChart(funnel) {
-  const ctx = document.getElementById("funnelChart");
-  if (!ctx) return;
 
-  if (!funnelChart) {
-    funnelChart = new Chart(ctx, {
-      type: "bar",
-      data: {
-        labels: ["Applicants", "Applied", "Accepted", "Hired"],
-        datasets: [{ data: funnel }]
-      },
-      options: { ...chartOptions, indexAxis: "y" }
-    });
-  } else {
-    funnelChart.data.datasets[0].data = funnel;
-    funnelChart.update();
-  }
-}
 
 function updateCharts(data) {
+
   renderGrowthChart(data.growth);
+
   renderStatusChart(data.status);
+
   renderAIChart(data.aiUsage);
+
   renderFunnelChart(data.funnel);
 }
 
-/* ================= REALTIME ================= */
-
 function handleRealtimeUpdate(data) {
+
   if (data.type === "newApplicant") {
-    animateNumber(applicationsEl, Number(applicationsEl.innerText) + 1);
-    showToast(`New applicant for ${data.jobTitle}`);
+
+    animateNumber(
+      applicationsEl,
+      Number(applicationsEl.innerText) + 1
+    );
+
+    showToast(
+      `New applicant for ${data.jobTitle}`
+    );
   }
 
   setTimeout(loadAnalytics, 500);
 }
 
-/* ================= HELPERS ================= */
-
 function showToast(msg) {
+
   const now = Date.now();
-  if (now - lastToastTime < 2000) return;
+
+  if (now - lastToastTime < 2000) {
+    return;
+  }
+
   lastToastTime = now;
 
-  const toast = document.createElement("div");
-  toast.className = "analytics-toast";
+  const toast =
+    document.createElement("div");
+
+  toast.className =
+    "analytics-toast";
+
   toast.innerText = msg;
 
   document.body.appendChild(toast);
-  setTimeout(() => toast.remove(), 3000);
+
+  setTimeout(() => {
+    toast.remove();
+  }, 3000);
 }
 
 function buildGrowth(apps) {
+
   const map = {};
 
-  apps.forEach(a => {
-    if (!a.createdAt) return;
-    const d = new Date(a.createdAt).toISOString().split("T")[0];
+  apps.forEach(app => {
+
+    if (!app.createdAt) return;
+
+    const d =
+      new Date(app.createdAt)
+      .toISOString()
+      .split("T")[0];
+
     map[d] = (map[d] || 0) + 1;
   });
 
-  const sorted = Object.keys(map).sort();
+  const labels =
+    Object.keys(map).sort();
 
   return {
-    labels: sorted,
-    values: sorted.map(d => map[d])
+    labels,
+    values: labels.map(
+      d => map[d]
+    )
   };
 }

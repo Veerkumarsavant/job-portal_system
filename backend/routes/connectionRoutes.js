@@ -27,36 +27,10 @@ const validateObjectId = (req, res, next) => {
 router.get("/people-you-may-know", protect, getPeopleYouMayKnow);
 router.get("/requests", protect, getRequests);
 router.get("/mutual/:id", protect, validateObjectId, getMutualConnections);
-
 router.post("/request/:id", protect, validateObjectId, sendRequest);
 router.post("/accept/:id", protect, validateObjectId, acceptRequest);
 router.post("/reject/:id", protect, validateObjectId, rejectRequest);
 router.get("/", protect, getConnections);
 
-
-router.get("/", protect, async (req, res) => {
-  try {
-    const userId = req.user._id;
-
-    const connections = await Connection.find({
-      participants: userId,
-      status: "accepted"
-    })
-    .populate("sender receiver", "name avatar headline")
-    .lean();
-
-    const users = connections.map(c =>
-      c.sender._id.toString() === userId.toString()
-        ? c.receiver
-        : c.sender
-    );
-
-    res.json(users);
-
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Server error" });
-  }
-});
 
 module.exports = router;

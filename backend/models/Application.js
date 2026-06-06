@@ -16,11 +16,16 @@ const applicationSchema = new mongoose.Schema({
 
  resume:String,
 
- status:{
+status:{
   type:String,
-  enum:["applied","reviewing","accepted","rejected"],
+  enum:[
+    "applied",
+    "shortlisted",
+    "accepted",
+    "rejected"
+  ],
   default:"applied"
- }
+}
 
 },{ timestamps:true });
 

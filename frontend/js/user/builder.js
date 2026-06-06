@@ -1,160 +1,2181 @@
-let resumeId = localStorage.getItem("resumeId");
-let resumeData = {};
+const RESUME_API ="http://localhost:5000/api/resume";
+const nameInput =document.getElementById("nameInput");
+const titleInput =document.getElementById("titleInput");
+const emailInput =document.getElementById("emailInput");
+const phoneInput =document.getElementById("phoneInput");
+const locationInput =document.getElementById("locationInput");
+const linkedinInput =document.getElementById("linkedinInput");
+const githubInput = document.getElementById("githubInput");
+const summaryInput =document.getElementById("summaryInput");
+const skillsInput =document.getElementById("skillsInput");
+const preview = document.getElementById("resumepreview");
+const templateSelect =document.getElementById("templateSelect");
+const scoreBar = document.getElementById("scoreBar");
+const scorePercent = document.getElementById("scorePercent");
+const autoSaveStatus = document.getElementById("autoSaveStatus");
+const rewriteBtn =document.getElementById("rewriteBtn");
+const downloadBtn =document.getElementById("downloadBtn");
+const shareBtn =document.getElementById("shareBtn");
+const uploadBtn =document.getElementById("uploadBtn");
+const versionTimeline =document.getElementById("versionTimeline");
+const addExperienceBtn =document.getElementById("addExperienceBtn");
+const addEducationBtn = document.getElementById("addEducationBtn" );
+const addProjectBtn =document.getElementById("addProjectBtn");
+const addCertificationBtn =document.getElementById("addCertificationBtn" );
+const experienceContainer =document.getElementById("experienceContainer");
+const educationContainer =document.getElementById("educationContainer");
+const projectsContainer =document.getElementById( "projectsContainer");
+const certificationContainer =document.getElementById( "certificationContainer");
 
-document.addEventListener("DOMContentLoaded", () => {
+let saveTimeout;
+let serverSaveTimeout;
+let versionTimeout;
+
+let resumeData = {
+  _id: null,
+  template: "modern",
+  name: "",
+  title: "",
+  email: "",
+  phone: "",
+  location: "",
+  linkedin: "",
+  github: "",
+  summary: "",
+  skills: "",
+  experience: [],
+  education: [],
+  projects: [],
+  certifications: []
+};
+
+init();
+
+async function init() {
+
   loadResume();
-  attachListeners();
-});
 
-/* ---------- LOAD RESUME ---------- */
-async function loadResume() {
-  if (!resumeId) return;
+  syncInputs();
 
-  const data = await api(`/resume/${resumeId}`);
-  resumeData = data.data || {};
+  renderAllSections();
 
-  document.getElementById("nameInput").value = resumeData.name || "";
-  document.getElementById("titleInput").value = resumeData.title || "";
-  document.getElementById("summaryInput").value = resumeData.summary || "";
-  document.getElementById("skillsInput").value =
-    (resumeData.skills || []).join(", ");
+  renderPreview();
 
-  render();
-}
+  updateScore();
 
-/* ---------- LISTENERS ---------- */
-function attachListeners() {
+  renderVersions();
 
-  ["nameInput","titleInput","summaryInput","skillsInput"]
-    .forEach(id => {
-      document.getElementById(id)
-        .addEventListener("input", updateData);
-    });
+  attachEvents();
+
+  await loadResumeFromURL();
 
 }
 
-/* ---------- UPDATE DATA ---------- */
-function updateData() {
+function attachEvents() {
 
-  resumeData.name = document.getElementById("nameInput").value;
-  resumeData.title = document.getElementById("titleInput").value;
-  resumeData.summary = document.getElementById("summaryInput").value;
-  resumeData.skills =
-    document.getElementById("skillsInput").value
-      .split(",")
-      .map(s => s.trim());
+  [
+    nameInput,
+    titleInput,
+    emailInput,
+    phoneInput,
+    locationInput,
+    linkedinInput,
+    githubInput,
+    summaryInput,
+    skillsInput
+  ].forEach(input => {
 
-  render();
+    if (!input) return;
+
+    input.addEventListener(
+      "input",
+      handleInput
+    );
+
+  });
+
+  templateSelect?.addEventListener(
+    "change",
+    () => {
+
+      resumeData.template =
+        templateSelect.value;
+
+      renderPreview();
+
+      autoSave();
+
+    }
+  );
+
+  rewriteBtn?.addEventListener(
+    "click",
+    rewriteSummary
+  );
+
+  downloadBtn?.addEventListener(
+    "click",
+    downloadResume
+  );
+
+  shareBtn?.addEventListener(
+    "click",
+    shareResume
+  );
+
+  uploadBtn?.addEventListener(
+    "click",
+    uploadResume
+  );
+
+  addExperienceBtn?.addEventListener(
+    "click",
+    addExperience
+  );
+
+  addEducationBtn?.addEventListener(
+    "click",
+    addEducation
+  );
+
+  addProjectBtn?.addEventListener(
+    "click",
+    addProject
+  );
+
+  addCertificationBtn?.addEventListener(
+    "click",
+    addCertification
+  );
+
 }
 
-/* ---------- LIVE PREVIEW ---------- */
-function render() {
+function handleInput() {
 
-  const preview = document.getElementById("preview");
+  clearTimeout(saveTimeout);
+
+  saveTimeout =
+    setTimeout(() => {
+
+      resumeData.name =
+        nameInput.value.trim();
+
+      resumeData.title =
+        titleInput.value.trim();
+
+      resumeData.email =
+        emailInput.value.trim();
+
+      resumeData.phone =
+        phoneInput.value.trim();
+
+      resumeData.location =
+        locationInput.value.trim();
+
+      resumeData.linkedin =
+        linkedinInput.value.trim();
+
+      resumeData.github =
+        githubInput.value.trim();
+
+      resumeData.summary =
+        summaryInput.value.trim();
+
+      resumeData.skills =
+        skillsInput.value.trim();
+
+      renderPreview();
+
+      updateScore();
+
+      autoSave();
+
+    }, 300);
+
+}
+
+function escapeHTML(
+  text = ""
+) {
+
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+
+}
+
+function syncInputs() {
+
+  if (nameInput)
+    nameInput.value =
+      resumeData.name || "";
+
+  if (titleInput)
+    titleInput.value =
+      resumeData.title || "";
+
+  if (emailInput)
+    emailInput.value =
+      resumeData.email || "";
+
+  if (phoneInput)
+    phoneInput.value =
+      resumeData.phone || "";
+
+  if (locationInput)
+    locationInput.value =
+      resumeData.location || "";
+
+  if (linkedinInput)
+    linkedinInput.value =
+      resumeData.linkedin || "";
+
+  if (githubInput)
+    githubInput.value =
+      resumeData.github || "";
+
+  if (summaryInput)
+    summaryInput.value =
+      resumeData.summary || "";
+
+  if (skillsInput)
+    skillsInput.value =
+      resumeData.skills || "";
+
+  if (templateSelect)
+    templateSelect.value =
+      resumeData.template || "modern";
+
+}
+
+function renderPreview() {
+
+  if (!preview) return;
+
+  preview.className =
+    `resume-preview ${
+      resumeData.template || "modern"
+    }`;
+
+  const createEmptyState = (
+    text
+  ) => `
+    <p class="empty-state">
+      ${text}
+    </p>
+  `;
+
+  const createCard = (
+    title,
+    subtitle = "",
+    extra = ""
+  ) => `
+    <div class="preview-card">
+
+      ${
+        extra
+          ? `
+          <div class="preview-card-header">
+
+            <h4>${title}</h4>
+
+            <span>${extra}</span>
+
+          </div>
+          `
+          : `
+          <h4>${title}</h4>
+          `
+      }
+
+      ${
+        subtitle
+          ? `
+          <p class="preview-subtitle">
+            ${subtitle}
+          </p>
+          `
+          : ""
+      }
+
+    </div>
+  `;
+
+  const skillsHTML =
+    (resumeData.skills || "")
+    .split(",")
+    .filter(skill =>
+      skill.trim()
+    )
+    .map(skill => `
+      <span class="skill-tag">
+        ${escapeHTML(skill.trim())}
+      </span>
+    `)
+    .join("");
+
+  const experienceHTML =
+    (resumeData.experience || [])
+    .map(item =>
+      createCard(
+        escapeHTML(item.role || ""),
+        escapeHTML(item.company || ""),
+        escapeHTML(item.duration || "")
+      )
+    )
+    .join("");
+
+  const educationHTML =
+    (resumeData.education || [])
+    .map(item =>
+      createCard(
+        escapeHTML(item.degree || ""),
+        escapeHTML(item.college || "")
+      )
+    )
+    .join("");
+
+  const projectsHTML =
+    (resumeData.projects || [])
+    .map(item => `
+      <div class="preview-card">
+
+        <h4>
+          ${escapeHTML(item.name || "")}
+        </h4>
+
+        <p>
+          ${escapeHTML(item.description || "")}
+        </p>
+
+      </div>
+    `)
+    .join("");
+
+  const certificationsHTML =
+    (resumeData.certifications || [])
+    .map(item =>
+      createCard(
+        escapeHTML(item.name || ""),
+        escapeHTML(item.organization || "")
+      )
+    )
+    .join("");
 
   preview.innerHTML = `
-    <h1>${resumeData.name || ""}</h1>
-    <h4>${resumeData.title || ""}</h4>
-    <p>${resumeData.summary || ""}</p>
 
-    <h3>Skills</h3>
-    <ul>
-      ${(resumeData.skills || [])
-        .map(skill => `<li>${skill}</li>`)
-        .join("")}
-    </ul>
+    <div class="resume-header">
+
+      <h1>
+        ${
+          escapeHTML(
+            resumeData.name
+          ) || "Your Name"
+        }
+      </h1>
+
+      <h2>
+        ${
+          escapeHTML(
+            resumeData.title
+          ) ||
+          "Professional Title"
+        }
+      </h2>
+
+      <div class="resume-contact">
+
+        ${
+          resumeData.email
+            ? `
+            <span>
+              ${escapeHTML(resumeData.email)}
+            </span>
+            `
+            : ""
+        }
+
+        ${
+          resumeData.phone
+            ? `
+            <span>
+              ${escapeHTML(resumeData.phone)}
+            </span>
+            `
+            : ""
+        }
+
+        ${
+          resumeData.location
+            ? `
+            <span>
+              ${escapeHTML(resumeData.location)}
+            </span>
+            `
+            : ""
+        }
+
+      </div>
+
+      <div class="resume-links">
+
+        ${
+          resumeData.linkedin
+            ? `
+            <a
+              href="${escapeHTML(resumeData.linkedin)}"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              LinkedIn
+            </a>
+            `
+            : ""
+        }
+
+        ${
+          resumeData.github
+            ? `
+            <a
+              href="${escapeHTML(resumeData.github)}"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub
+            </a>
+            `
+            : ""
+        }
+
+      </div>
+
+    </div>
+
+    <div class="resume-section">
+
+      <h3>
+        Professional Summary
+      </h3>
+
+      <p>
+        ${
+          escapeHTML(
+            resumeData.summary
+          ) ||
+          "Add your professional summary"
+        }
+      </p>
+
+    </div>
+
+    <div class="resume-section">
+
+      <h3>
+        Skills
+      </h3>
+
+      <div class="skills-list">
+
+        ${
+          skillsHTML ||
+          createEmptyState(
+            "Add your skills"
+          )
+        }
+
+      </div>
+
+    </div>
+
+    <div class="resume-section">
+
+      <h3>
+        Experience
+      </h3>
+
+      ${
+        experienceHTML ||
+        createEmptyState(
+          "Add work experience"
+        )
+      }
+
+    </div>
+
+    <div class="resume-section">
+
+      <h3>
+        Education
+      </h3>
+
+      ${
+        educationHTML ||
+        createEmptyState(
+          "Add education details"
+        )
+      }
+
+    </div>
+
+    <div class="resume-section">
+
+      <h3>
+        Projects
+      </h3>
+
+      ${
+        projectsHTML ||
+        createEmptyState(
+          "Add your projects"
+        )
+      }
+
+    </div>
+
+    <div class="resume-section">
+
+      <h3>
+        Certifications
+      </h3>
+
+      ${
+        certificationsHTML ||
+        createEmptyState(
+          "Add certifications"
+        )
+      }
+
+    </div>
+
   `;
+
 }
 
-/* ---------- AUTO SAVE ---------- */
-setInterval(async () => {
+function updateScore() {
 
-  if (!resumeId) return;
+  let score = 0;
 
-  document.getElementById("autoSaveStatus").innerText = "Saving...";
+  const skills =
+    (resumeData.skills || "")
+    .toLowerCase();
 
-  await api("/resume/save", "POST", {
-    resumeId,
-    data: resumeData
-  });
+  const summary =
+    (resumeData.summary || "")
+    .toLowerCase();
 
-  document.getElementById("autoSaveStatus").innerText = "Saved";
+  const atsKeywords = [
 
-}, 5000);
+    "javascript",
+    "react",
+    "node",
+    "mongodb",
+    "express",
+    "api",
+    "frontend",
+    "backend",
+    "html",
+    "css",
+    "sql",
+    "aws",
+    "docker",
+    "git"
 
-/* ---------- AI REWRITE ---------- */
-async function rewriteWithAI() {
+  ];
 
-  const result = await api("/ai/rewrite", "POST", {
-    provider: "openai",
-    resumeText: resumeData.summary
-  });
+  if (resumeData.name)
+    score += 10;
 
-  resumeData.summary = result.rewrittenResume;
-  document.getElementById("summaryInput").value =
-    result.rewrittenResume;
+  if (resumeData.title)
+    score += 10;
 
-  render();
+  if (resumeData.email)
+    score += 5;
+
+  if (resumeData.phone)
+    score += 5;
+  if (
+  !(resumeData.summary || "")
+) {
+  score -= 5;
 }
 
-/* ---------- DOWNLOAD ---------- */
+  if (
+  (resumeData.summary || "")
+  .length > 80
+)
+  score += 15;
+
+  const matchedKeywords =
+    atsKeywords.filter(keyword =>
+      skills.includes(keyword) ||
+      summary.includes(keyword)
+    );
+
+  score += Math.min(
+  matchedKeywords.length * 3,
+  30
+);
+
+  if (
+    resumeData.experience.length
+  )
+    score += 20;
+
+  if (
+    resumeData.education.length
+  )
+    score += 10;
+
+  if (
+    resumeData.projects.length
+  )
+    score += 10;
+
+  score =
+    Math.min(score, 100);
+
+  scoreBar.style.width =
+    `${score}%`;
+
+  scorePercent.textContent =
+    `${score}%`;
+
+}
+
+function autoSave() {
+
+  showStatus(
+    "Saving..."
+  );
+
+  localStorage.setItem(
+    "resumeData",
+    JSON.stringify(resumeData)
+  );
+
+  clearTimeout(
+    versionTimeout
+  );
+
+  versionTimeout =
+    setTimeout(
+      saveVersion,
+      3000
+    );
+
+  clearTimeout(
+    serverSaveTimeout
+  );
+
+  serverSaveTimeout =
+    setTimeout(() => {
+
+      saveResumeToServer();
+
+    }, 1000);
+
+  setTimeout(() => {
+
+    showStatus(
+      "Saved"
+    );
+
+  }, 500);
+
+}
+
+function showStatus(
+  message
+) {
+
+  if (!autoSaveStatus)
+    return;
+
+  autoSaveStatus.textContent =
+    message;
+
+}
+
+async function saveResumeToServer() {
+  try {
+    const token =
+      localStorage.getItem("token");
+
+    const payload = {
+      ...resumeData,
+
+      skills: (resumeData.skills || "")
+        .split(",")
+        .map(skill => skill.trim())
+        .filter(Boolean)
+    };
+
+    const endpoint =
+      resumeData._id
+        ? `${RESUME_API}/${resumeData._id}`
+        : `${RESUME_API}`;
+
+    const method =
+      resumeData._id
+        ? "PUT"
+        : "POST";
+
+    const response =
+      await fetch(endpoint, {
+        method,
+
+        headers: {
+          "Content-Type":
+            "application/json",
+          Authorization:
+            `Bearer ${token}`
+        },
+
+        body:
+          JSON.stringify(payload)
+      });
+
+    const result =
+      await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        result.message ||
+        "Save failed"
+      );
+    }
+
+    if (
+      !resumeData._id &&
+      result.data
+    ) {
+      resumeData._id =
+        result.data._id;
+
+      localStorage.setItem(
+        "resumeData",
+        JSON.stringify(
+          resumeData
+        )
+      );
+    }
+
+  } catch (err) {
+    console.error(
+      "Server save failed:",
+      err
+    );
+  }
+}
+
+function loadResume() {
+
+  try {
+
+    const savedData =
+      localStorage.getItem(
+        "resumeData"
+      );
+
+    if (!savedData)
+      return;
+
+    const parsed =
+      JSON.parse(savedData);
+
+    resumeData = {
+
+      _id:
+        parsed._id || null,
+
+      template:
+        parsed.template || "modern",
+
+      name:
+        parsed.name || "",
+
+      title:
+        parsed.title || "",
+
+      email:
+        parsed.email || "",
+
+      phone:
+        parsed.phone || "",
+
+      location:
+        parsed.location || "",
+
+      linkedin:
+        parsed.linkedin || "",
+
+      github:
+        parsed.github || "",
+
+      summary:
+        parsed.summary || "",
+
+      skills:
+        parsed.skills || "",
+
+      experience:
+        Array.isArray(
+          parsed.experience
+        )
+          ? parsed.experience
+          : [],
+
+      education:
+        Array.isArray(
+          parsed.education
+        )
+          ? parsed.education
+          : [],
+
+      projects:
+        Array.isArray(
+          parsed.projects
+        )
+          ? parsed.projects
+          : [],
+
+      certifications:
+        Array.isArray(
+          parsed.certifications
+        )
+          ? parsed.certifications
+          : []
+
+    };
+
+  } catch {
+
+    console.error(
+      "Failed to load resume"
+    );
+
+  }
+
+}
+
+async function loadResumeFromURL() {
+
+  try {
+
+    const path =
+      window.location.pathname;
+
+    const resumeId =
+      path.split("/")
+      .pop();
+
+    if (
+      !resumeId ||
+      resumeId ===
+      "resume-builder.html"
+    ) {
+      return;
+    }
+
+    const response =
+      await fetch(
+        `${RESUME_API}/${resumeId}`
+      );
+
+    if (!response.ok)
+      return;
+
+    const data =
+      await response.json();
+
+    resumeData = data;
+
+    syncInputs();
+
+    renderAllSections();
+
+    renderPreview();
+
+    updateScore();
+
+  } catch {
+
+    console.error(
+      "Failed to load resume"
+    );
+
+  }
+
+}
+
+function rewriteSummary() {
+
+  summaryInput.value = `
+Experienced ${
+    resumeData.title ||
+    "professional"
+} with strong expertise in ${
+    resumeData.skills ||
+    "modern technologies"
+}. Passionate about building
+scalable applications and
+delivering impactful solutions.
+  `.trim();
+
+  handleInput();
+
+}
+
 function downloadResume() {
-  window.open(`http://localhost:5000/api/resume/${resumeId}/download`);
+
+  const originalTitle =
+    document.title;
+
+  const style =
+    document.createElement(
+      "style"
+    );
+
+  style.innerHTML = `
+    @page {
+      size: auto;
+      margin: 0;
+    }
+
+    @media print {
+
+      body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: white !important;
+      }
+
+      body * {
+        visibility: hidden;
+      }
+
+      #resumepreview,
+      #resumepreview * {
+        visibility: visible;
+      }
+
+      #resumepreview {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        padding: 30px;
+        margin: 0;
+        background: white !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+      }
+
+      .preview-card {
+        border: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
+      }
+
+    }
+  `;
+
+  document.head.appendChild(
+    style
+  );
+
+  document.title =
+    `${
+      resumeData.name || "Resume"
+    }`;
+
+  window.print();
+
+  setTimeout(() => {
+
+    document.title =
+      originalTitle;
+
+    style.remove();
+
+  }, 1000);
+
 }
 
-/* ---------- SHARE ---------- */
 async function shareResume() {
-  const result = await api(`/public/generate-share/${resumeId}`, "POST");
-  alert("Public Link:\n" + result.link);
+
+  if (!resumeData._id) {
+
+    alert(
+      "Save resume first."
+    );
+
+    return;
+
+  }
+
+  const shareLink =`${window.location.origin}/resume/${resumeData._id}`;
+
+  try {
+
+    await navigator.clipboard
+      .writeText(shareLink);
+
+    alert(
+      "Share link copied."
+    );
+
+  } catch {
+
+    alert(
+      "Failed to copy link."
+    );
+
+  }
+
+}
+
+function saveVersion() {
+
+  const versions =
+    JSON.parse(
+      localStorage.getItem(
+        "resumeVersions"
+      )
+    ) || [];
+
+  const currentData =
+    JSON.stringify(
+      resumeData
+    );
+
+  if (
+    versions[0] &&
+    versions[0].data ===
+    currentData
+  ) {
+    return;
+  }
+
+  versions.unshift({
+
+    date:
+      new Date()
+      .toLocaleString(),
+
+    data:
+      currentData
+
+  });
+
+  localStorage.setItem(
+
+    "resumeVersions",
+
+    JSON.stringify(
+      versions.slice(0,10)
+    )
+
+  );
+
+  renderVersions();
+
+}
+
+function renderVersions() {
+
+  if (!versionTimeline)
+    return;
+
+  const versions =
+    JSON.parse(
+      localStorage.getItem(
+        "resumeVersions"
+      )
+    ) || [];
+
+  if (!versions.length) {
+
+    versionTimeline.innerHTML =
+      "<p>No versions yet</p>";
+
+    return;
+
+  }
+
+  versionTimeline.innerHTML =
+    versions.map(
+      (
+        version,
+        index
+      ) => `
+      <div
+        class="timeline-item"
+        onclick="
+          restoreVersion(${index})
+        "
+      >
+        🕒 ${escapeHTML(version.date)}
+      </div>
+    `
+    ).join("");
+
+}
+
+function restoreVersion(
+  index
+) {
+
+  const versions =
+    JSON.parse(
+      localStorage.getItem(
+        "resumeVersions"
+      )
+    ) || [];
+
+  if (!versions[index])
+    return;
+
+  resumeData =
+    JSON.parse(
+      versions[index].data
+    );
+
+  localStorage.setItem(
+    "resumeData",
+    JSON.stringify(
+      resumeData
+    )
+  );
+
+  syncInputs();
+
+  renderAllSections();
+
+  renderPreview();
+
+  updateScore();
+
+  showStatus("Version Restored");
+
+}
+
+function addExperience() {
+
+  resumeData.experience.push({
+
+    role: "",
+
+    company: "",
+
+    duration: ""
+
+  });
+
+  renderExperience();
+
+}
+
+function renderExperience() {
+
+  experienceContainer.innerHTML =
+    (resumeData.experience || [])
+    .map(
+      (
+        item,
+        index
+      ) => `
+      <div class="dynamic-group">
+
+        <input
+          placeholder="Role"
+          value="${escapeHTML(item.role || "")}"
+          onchange="
+            updateExperience(
+              ${index},
+              'role',
+              this.value
+            )
+          "
+        >
+
+        <input
+          placeholder="Company"
+          value="${escapeHTML(item.company || "")}"
+          onchange="
+            updateExperience(
+              ${index},
+              'company',
+              this.value
+            )
+          "
+        >
+
+        <input
+          placeholder="Duration"
+          value="${item.duration || ""}"
+          onchange="
+            updateExperience(
+              ${index},
+              'duration',
+              this.value
+            )
+          "
+        >
+
+        <button
+          type="button"
+          class="btn-danger"
+          onclick="
+            removeExperience(${index})
+          "
+        >
+          Remove
+        </button>
+
+      </div>
+    `
+    ).join("");
+
+}
+
+function removeExperience(index) {
+
+  resumeData.experience.splice(
+    index,
+    1
+  );
+
+  renderExperience();
+
+  renderPreview();
+
+  updateScore();
+
+  autoSave();
+
+}
+
+function updateExperience(
+  index,
+  field,
+  value
+) {
+
+  if (
+    !resumeData.experience[index]
+  ) return;
+
+  resumeData.experience[index][field] =
+    value;
+
+  renderPreview();
+
+  autoSave();
+
+}
+
+function addEducation() {
+
+  resumeData.education.push({
+
+    degree: "",
+
+    college: ""
+
+  });
+
+  renderEducation();
+
+}
+
+function renderEducation() {
+
+  educationContainer.innerHTML =
+    (resumeData.education || [])
+    .map(
+      (
+        item,
+        index
+      ) => `
+      <div class="dynamic-group">
+
+        <input
+          placeholder="Degree"
+          value="${item.degree || ""}"
+          onchange="
+            updateEducationItem(
+              ${index},
+              'degree',
+              this.value
+            )
+          "
+        >
+
+        <input
+          placeholder="College"
+          value="${item.college || ""}"
+          onchange="
+            updateEducationItem(
+              ${index},
+              'college',
+              this.value
+            )
+          "
+        >
+
+        <button
+          type="button"
+          class="btn-danger"
+          onclick="
+            removeEducation(${index})
+          "
+        >
+          Remove
+        </button>
+
+      </div>
+    `
+    ).join("");
+
+}
+
+function removeEducation(index) {
+
+  resumeData.education.splice(
+    index,
+    1
+  );
+
+  renderEducation();
+
+  renderPreview();
+
+  updateScore();
+
+  autoSave();
+
+}
+
+function updateEducationItem(
+  index,
+  field,
+  value
+) {
+
+  if (
+    !resumeData.education[index]
+  ) return;
+
+  resumeData.education[index][field] =
+    value;
+
+  renderPreview();
+
+  autoSave();
+
+}
+
+function addProject() {
+
+  resumeData.projects.push({
+
+    name: "",
+
+    description: ""
+
+  });
+
+  renderProjects();
+
+}
+
+function renderProjects() {
+
+  projectsContainer.innerHTML =
+    (resumeData.projects || [])
+    .map(
+      (
+        item,
+        index
+      ) => `
+      <div class="dynamic-group">
+
+        <input
+          placeholder="Project Name"
+          value="${item.name || ""}"
+          onchange="
+            updateProject(
+              ${index},
+              'name',
+              this.value
+            )
+          "
+        >
+
+        <textarea
+          placeholder="Description"
+          onchange="
+            updateProject(
+              ${index},
+              'description',
+              this.value
+            )
+          "
+        >${escapeHTML(item.description || "")}</textarea>
+
+        <button
+          type="button"
+          class="btn-danger"
+          onclick="
+            removeProject(${index})
+          "
+        >
+          Remove
+        </button>
+
+      </div>
+    `
+    ).join("");
+
 }
 
 
+function removeProject(index) {
 
-const container = document.getElementById("sectionsContainer");
+  resumeData.projects.splice(
+    index,
+    1
+  );
 
-container.addEventListener("dragstart", e => {
-  e.dataTransfer.setData("text/plain", e.target.dataset.section);
+  renderProjects();
+
+  renderPreview();
+
+  updateScore();
+
+  autoSave();
+
+}
+
+function updateProject(
+  index,
+  field,
+  value
+) {
+
+  if (
+    !resumeData.projects[index]
+  ) return;
+
+  resumeData.projects[index][field] =
+    value;
+
+  renderPreview();
+
+  autoSave();
+
+}
+
+function addCertification() {
+
+  resumeData.certifications.push({
+
+    name: "",
+
+    organization: ""
+
+  });
+
+  renderCertifications();
+
+}
+
+function renderCertifications() {
+
+  certificationContainer.innerHTML =
+    (resumeData.certifications || [])
+    .map(
+      (
+        item,
+        index
+      ) => `
+      <div class="dynamic-group">
+
+        <input
+          placeholder="Certificate Name"
+          value="${item.name || ""}"
+          onchange="
+            updateCertification(
+              ${index},
+              'name',
+              this.value
+            )
+          "
+        >
+
+        <input
+          placeholder="Organization"
+          value="${item.organization || ""}"
+          onchange="
+            updateCertification(
+              ${index},
+              'organization',
+              this.value
+            )
+          "
+        >
+
+        <button
+          type="button"
+          class="btn-danger"
+          onclick="
+            removeCertification(${index})
+          "
+        >
+          Remove
+        </button>
+
+      </div>
+    `
+    ).join("");
+
+}
+
+function removeCertification(index) {
+
+  resumeData.certifications.splice(
+    index,
+    1
+  );
+
+  renderCertifications();
+
+  renderPreview();
+
+  updateScore();
+
+  autoSave();
+
+}
+
+function updateCertification(
+  index,
+  field,
+  value
+) {
+
+  if (
+    !resumeData.certifications[index]
+  ) return;
+
+  resumeData.certifications[index][field] =
+    value;
+
+  renderPreview();
+
+  autoSave();
+
+}
+
+function renderAllSections() {
+
+  renderExperience();
+
+  renderEducation();
+
+  renderProjects();
+
+  renderCertifications();
+
+}
+
+async function uploadResume() {
+
+  const fileInput =
+    document.getElementById(
+      "resumeFile"
+    );
+
+  const file =
+    fileInput.files[0];
+
+  if (!file) {
+
+    alert(
+      "Select a resume first."
+    );
+
+    return;
+
+  }
+
+  try {
+
+    uploadBtn.disabled = true;
+
+    uploadBtn.textContent =
+      "Analyzing Resume...";
+
+    let extractedText = "";
+
+    /* PDF */
+
+    if (
+      file.type === "application/pdf"
+    ) {
+
+      const arrayBuffer =
+        await file.arrayBuffer();
+
+      const pdf =
+        await pdfjsLib.getDocument({
+          data: arrayBuffer
+        }).promise;
+
+      for (
+        let i = 1;
+        i <= pdf.numPages;
+        i++
+      ) {
+
+        const page =
+          await pdf.getPage(i);
+
+        const textContent =
+          await page.getTextContent();
+
+        let lastY = null;
+
+textContent.items.forEach(item => {
+
+  if (
+    lastY !== null &&
+    Math.abs(
+      item.transform[5] - lastY
+    ) > 5
+  ) {
+
+    extractedText += "\n";
+
+  }
+
+  extractedText +=
+    item.str + " ";
+
+  lastY =
+    item.transform[5];
+
 });
 
-container.addEventListener("dragover", e => e.preventDefault());
+extractedText += "\n\n";
 
-container.addEventListener("drop", e => {
-  e.preventDefault();
-  const draggedSection = e.dataTransfer.getData("text/plain");
-  const draggedEl = document.querySelector(`[data-section="${draggedSection}"]`);
-  container.appendChild(draggedEl);
-});
+      }
+
+    }
+
+    /* DOC/DOCX/TXT */
+
+    else {
+
+      extractedText =
+        await file.text();
+
+    }
+
+    extractedText =
+  extractedText
+    .replace(/\t/g, " ")
+    .replace(/\r/g, "\n");
+
+    parseResumeData(
+      extractedText
+    );
+
+    syncInputs();
+
+    renderAllSections();
+
+    renderPreview();
+
+    updateScore();
+
+    autoSave();
+
+    alert(
+      "Resume analyzed successfully."
+    );
+
+  } catch (err) {
+
+    console.error(err);
+
+    alert(
+      "Resume parsing failed."
+    );
+
+  } finally {
+
+    uploadBtn.disabled =
+      false;
+
+    uploadBtn.textContent =
+      "Upload Resume";
+
+  }
+
+}
 
 
+function parseResumeData(text) {
 
-document.getElementById("summaryInput")
-  .addEventListener("keyup", (e) => {
-    socket.emit("cursorMove", {
-      resumeId,
-      position: e.target.selectionStart
+  text = text
+    .replace(/\r/g, "\n")
+    .replace(/\t/g, " ")
+    .replace(/[ ]{2,}/g, " ");
+
+  const lines =
+    text
+      .split("\n")
+      .map(line => line.trim())
+      .filter(line => line.length > 0);
+
+  /* RESET */
+
+  resumeData = {
+
+    ...resumeData,
+
+    name: "",
+    title: "",
+    email: "",
+    phone: "",
+    location: "",
+    linkedin: "",
+    github: "",
+    summary: "",
+    skills: "",
+    experience: [],
+    education: [],
+    projects: [],
+    certifications: []
+
+  };
+
+  /* EMAIL */
+
+  const email =
+    text.match(
+      /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i
+    );
+
+  if (email)
+    resumeData.email = email[0];
+
+  /* PHONE */
+
+  const phone =
+    text.match(
+      /(\+91[\s-]?\d{5}[\s-]?\d{5})|(\d{10})/
+    );
+
+  if (phone)
+    resumeData.phone = phone[0];
+
+  /* LINKEDIN */
+
+  const linkedin =
+    text.match(
+      /(https?:\/\/)?(www\.)?linkedin\.com\/[^\s]+/i
+    );
+
+  if (linkedin)
+    resumeData.linkedin = linkedin[0];
+
+  /* GITHUB */
+
+  const github =
+    text.match(
+      /(https?:\/\/)?(www\.)?github\.com\/[^\s]+/i
+    );
+
+  if (github)
+    resumeData.github = github[0];
+
+  /* NAME */
+for (const line of lines) {
+
+  const clean =
+    line.trim();
+
+  const lower =
+    clean.toLowerCase();
+
+  const invalidWords = [
+
+    "summary",
+    "skills",
+    "education",
+    "projects",
+    "experience",
+    "certificate",
+    "resume"
+
+  ];
+
+  const validName =
+
+    clean.length > 5 &&
+    clean.length < 30 &&
+
+    /^[A-Za-z\s]+$/.test(clean) &&
+
+    !invalidWords.some(word =>
+      lower.includes(word)
+    );
+
+  if (validName) {
+
+    resumeData.name = clean;
+    break;
+
+  }
+
+}
+
+  /* TITLE */
+
+  const titleKeywords = [
+
+    "Data Analyst",
+    "Software Engineer",
+    "Frontend Developer",
+    "Backend Developer",
+    "Full Stack Developer",
+    "Web Developer",
+    "Data Scientist",
+    "Intern"
+
+  ];
+
+  for (const title of titleKeywords) {
+
+    if (
+      text.toLowerCase()
+        .includes(title.toLowerCase())
+    ) {
+
+      resumeData.title = title;
+      break;
+
+    }
+
+  }
+
+  /* LOCATION */
+
+  const cities = [
+
+    "Dharwad",
+    "Bangalore",
+    "Mumbai",
+    "Delhi",
+    "Pune",
+    "Hyderabad",
+    "Chennai"
+
+  ];
+
+  for (const city of cities) {
+
+    if (
+      text.toLowerCase()
+        .includes(city.toLowerCase())
+    ) {
+
+      resumeData.location = city;
+      break;
+
+    }
+
+  }
+
+  /* SKILLS */
+
+  const skills = [
+
+    "HTML",
+    "CSS",
+    "JavaScript",
+    "React",
+    "Node.js",
+    "MongoDB",
+    "Express",
+    "Python",
+    "Java",
+    "SQL",
+    "Excel",
+    "Power BI",
+    "Tableau",
+    "Machine Learning",
+    "AI",
+    "Pandas",
+    "NumPy",
+    "Matplotlib"
+
+  ];
+
+  const detectedSkills =
+    skills.filter(skill =>
+      text.toLowerCase()
+        .includes(skill.toLowerCase())
+    );
+
+  resumeData.skills =
+    detectedSkills.join(", ");
+
+  /* SUMMARY */
+
+  const summaryIndex =
+    lines.findIndex(line =>
+      /summary|profile|objective/i.test(line)
+    );
+
+  if (summaryIndex !== -1) {
+
+    resumeData.summary =
+  lines
+    .slice(summaryIndex + 1, summaryIndex + 4)
+    .join(" ")
+    .replace(/[•]/g, "")
+    .substring(0, 300);
+
+  }
+
+/* EXPERIENCE */
+
+resumeData.experience = [];
+
+const experienceKeywords = [
+
+  "intern",
+  "developer",
+  "engineer",
+  "analyst",
+  "software"
+
+];
+
+const usedExperience =
+  new Set();
+
+lines.forEach(line => {
+
+  const cleanLine =
+    line.trim();
+
+  const lower =
+    cleanLine.toLowerCase();
+
+  const validExperience =
+
+    experienceKeywords.some(keyword =>
+      lower.includes(keyword)
+    ) &&
+
+    cleanLine.length > 12 &&
+    cleanLine.length < 90 &&
+
+    !lower.includes("skills") &&
+    !lower.includes("summary") &&
+    !lower.includes("@") &&
+    !lower.includes("python") &&
+    !lower.includes("sql") &&
+    !lower.includes("excel") &&
+    !lower.includes("tableau") &&
+    !lower.includes("power bi");
+
+  if (
+
+  validExperience &&
+
+  !usedExperience.has(cleanLine) &&
+
+  resumeData.experience.length < 4
+
+) {
+
+    usedExperience.add(cleanLine);
+
+    const dateMatch =
+      cleanLine.match(
+        /(20\d{2}).?(20\d{2}|present)/i
+      );
+
+    resumeData.experience.push({
+
+      role: cleanLine,
+
+      company: "",
+
+      duration:
+        dateMatch
+          ? dateMatch[0]
+          : ""
+
     });
+
+  }
+
+});
+
+/* EDUCATION */
+
+const usedEducation =
+  new Set();
+
+resumeData.education = [];
+
+lines.forEach(line => {
+
+  const lower =
+    line.toLowerCase();
+
+  const validEducation =
+
+    lower.includes("bachelor") ||
+    lower.includes("b.sc") ||
+    lower.includes("bca") ||
+    lower.includes("computer science") ||
+    lower.includes("engineering");
+
+  if (
+
+    validEducation &&
+
+    line.length > 10 &&
+    line.length < 120
+
+  ) {
+
+    resumeData.education.push({
+
+      degree: line,
+
+      college: ""
+
+    });
+
+  }
+
 });
 
 
+/* PROJECTS */
 
-document
-  .getElementById("profileUpload")
-  .addEventListener("change", async e => {
+resumeData.projects = [];
 
-    const file = e.target.files[0];
+const usedProjects =
+  new Set();
 
-    const formData = new FormData();
-    formData.append("image", file);
+lines.forEach(line => {
 
-    const res = await fetch("/api/upload", {
-      method: "POST",
-      body: formData
+  const lower =
+    line.toLowerCase();
+
+  const validProject =
+
+    (
+      lower.includes("dashboard") ||
+      lower.includes("analysis") ||
+      lower.includes("system") ||
+      lower.includes("application") ||
+      lower.includes("website")
+    ) &&
+
+    line.length > 15 &&
+    line.length < 100 &&
+
+    !lower.includes("@") &&
+    !lower.includes("linkedin") &&
+    !lower.includes("skills");
+
+  if (
+
+    validProject &&
+
+    !usedProjects.has(line)
+
+  ) {
+
+    usedProjects.add(line);
+
+    resumeData.projects.push({
+
+      name:
+  line.replace(/^[-•]\s*/, ""),
+
+      description: ""
+
     });
 
-    const data = await res.json();
-
-    await api("/resume/update", "PUT", {
-      profileImage: data.url
-    });
+  }
 
 });
+
+
+/* CERTIFICATIONS */
+
+resumeData.certifications = [];
+
+const usedCertificates =
+  new Set();
+
+lines.forEach(line => {
+
+  const lower =
+    line.toLowerCase();
+
+  const validCertificate =
+
+    lower.includes("certificate") ||
+    lower.includes("certification") ||
+    lower.includes("course") ||
+    lower.includes("forage") ||
+    lower.includes("bootcamp");
+
+  if (
+
+    validCertificate &&
+
+    line.length > 10 &&
+    line.length < 120 &&
+
+    !usedCertificates.has(line)
+
+  ) {
+
+    usedCertificates.add(line);
+
+    resumeData.certifications.push({
+
+      name: line
+
+    });
+
+  }
+
+});
+
+  syncInputs();
+
+  renderAllSections();
+
+  renderPreview();
+
+  updateScore();
+
+}

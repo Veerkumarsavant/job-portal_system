@@ -23,7 +23,7 @@ exports.sendEmail = async ({ to, subject, html }) => {
 
 exports.sendVerificationEmail = async (user) => {
 
-  const link = `${process.env.CLIENT_URL}/auth/verify.html?token=${user.verificationToken}`;
+  const link =`${process.env.CLIENT_URL}/auth/verify.html?token=${encodeURIComponent(user.verificationToken)}`;
 
   await exports.sendEmail({
     to: user.email,
@@ -74,7 +74,7 @@ exports.sendOTPEmail = async (email, otp) => {
     `
   });
 };
-/
+
 
 exports.sendPasswordResetEmail = async (email, link) => {
 
@@ -118,7 +118,10 @@ exports.sendInterviewEmail = async (to, name, jobTitle, date) => {
         <p>Your interview has been scheduled.</p>
 
         <p><b>Job:</b> ${jobTitle}</p>
-        <p><b>Date:</b> ${new Date(date).toLocaleString()}</p>
+        <p><b>Date:</b> ${new Date(date).toLocaleString("en-IN", {
+  dateStyle: "full",
+  timeStyle: "short"
+})}</p>
 
         <br>
         <p>Good luck! 🚀</p>

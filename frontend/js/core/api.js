@@ -83,7 +83,62 @@ async function apiRequest(url, options = {}, retry = true) {
   }
 }
 
-/* ================= HELPERS ================= */
+async function authFetch(
+  url,
+  options = {}
+) {
+
+  const token = getToken();
+
+  return fetch(url, {
+    ...options,
+    headers: {
+      ...(options.headers || {}),
+      Authorization: `Bearer ${token}`
+    }
+  });
+}
+
+async function requireAuth() {
+
+  const token =
+    localStorage.getItem("accessToken");
+
+  if (!token) {
+    window.location.href =
+      "/auth/login.html";
+
+    return null;
+  }
+
+  try {
+
+    return await apiGet("/auth/me");
+
+  } catch {
+
+    localStorage.removeItem(
+      "accessToken"
+    );
+
+    window.location.href =
+      "/auth/login.html";
+
+    return null;
+  }
+}
+function clearAuth() {
+
+  localStorage.removeItem(
+    "accessToken"
+  );
+
+  localStorage.removeItem(
+    "user"
+  );
+}
+
+
 
 const apiGet = (url) => apiRequest(url);
 
@@ -108,3 +163,6 @@ const apiDelete = (url) =>
 window.apiPost = apiPost;
 window.apiPut = apiPut;
 window.apiDelete = apiDelete;
+window.authFetch = authFetch;
+window.requireAuth = requireAuth;
+window.clearAuth = clearAuth;

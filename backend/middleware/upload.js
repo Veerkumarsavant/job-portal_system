@@ -18,40 +18,22 @@ function ensureDir(dir) {
   }
 }
 
-[
-  avatarDir,
-  coverDir,
-  resumeDir,
-  postDir,
-  voiceDir,
-  logoDir
-].forEach(ensureDir);
+[avatarDir,coverDir,resumeDir,postDir,voiceDir,logoDir].forEach(ensureDir);
 
 const generateName = (file) => {
-
   const ext = path.extname(file.originalname);
-
-  return (
-    Date.now() +
-    "-" +
-    Math.round(Math.random() * 1e9) +
-    ext
-  );
+  return (Date.now() +"-" +Math.round(Math.random() * 1e9) +ext);
 };
 
 const imageFilter = (req, file, cb) => {
-
   file.mimetype.startsWith("image/")
     ? cb(null, true)
     : cb(new Error("Only images allowed"));
 };
 
 function makeImageUpload(dir, sizeMB = 5) {
-
   return multer({
-
     storage: multer.diskStorage({
-
       destination: (req, file, cb) => {
         cb(null, dir);
       },
@@ -70,11 +52,8 @@ function makeImageUpload(dir, sizeMB = 5) {
 }
 
 const avatarUpload = makeImageUpload(avatarDir);
-
 const coverUpload = makeImageUpload(coverDir);
-
 const logoUpload = makeImageUpload(logoDir,2);
-
 const postUpload = makeImageUpload(postDir);
 
 const resumeUpload = multer({
@@ -89,25 +68,15 @@ const resumeUpload = multer({
   }),
 
   fileFilter: (req, file, cb) => {
-
     const allowed = [
-
       "application/pdf",
-
       "application/msword",
-
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     ];
 
     allowed.includes(file.mimetype)
-
       ? cb(null, true)
-
-      : cb(
-          new Error(
-            "Only PDF/DOC/DOCX allowed"
-          )
-        );
+      : cb(new Error("Only PDF/DOC/DOCX allowed"));
   },
 
   limits: {
@@ -116,9 +85,7 @@ const resumeUpload = multer({
 });
 
 const voiceUpload = multer({
-
   storage: multer.diskStorage({
-
     destination: (req, file, cb) => {
       cb(null, voiceDir);
     },
@@ -129,11 +96,8 @@ const voiceUpload = multer({
   }),
 
   fileFilter: (req, file, cb) => {
-
     file.mimetype.startsWith("audio/")
-
       ? cb(null, true)
-
       : cb(new Error("Only audio allowed"));
   },
 

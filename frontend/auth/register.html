@@ -2,10 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta
+ name="viewport"
+ content="width=device-width, initial-scale=1.0"
+>
+
 <title>Register | ProConnect</title>
-<link rel="stylesheet" href="/css/register.css">
+
+<link
+ rel="stylesheet"
+ href="/css/register.css"
+>
+
 <style>
+
 .strength-container{
  width:100%;
  height:8px;
@@ -14,23 +24,80 @@
  margin-top:10px;
  overflow:hidden;
 }
+
 #strengthBar{
  height:100%;
  width:0%;
  transition:all .3s ease;
 }
-.weak{background:#ff4d4d;}
-.medium{background:#ffa500;}
-.strong{background:#2ecc71;}
+
+.weak{
+ background:#ff4d4d;
+}
+
+.medium{
+ background:#ffa500;
+}
+
+.strong{
+ background:#2ecc71;
+}
 
 .password-rules{
  font-size:14px;
  margin-top:10px;
  padding-left:18px;
+ display:none;
 }
+
 .password-rules li{
  margin-bottom:4px;
 }
+
+.password-wrapper{
+ position:relative;
+}
+
+#togglePassword{
+ position:absolute;
+ right:12px;
+ top:50%;
+ transform:translateY(-50%);
+ cursor:pointer;
+ font-size:14px;
+ color:#555;
+ user-select:none;
+}
+
+input:focus,
+select:focus{
+ outline:none;
+ border-color:#4f46e5;
+ box-shadow:0 0 0 3px rgba(79,70,229,.2);
+}
+
+button{
+ transition:.3s ease;
+}
+
+button:disabled{
+ opacity:.7;
+ cursor:not-allowed;
+}
+
+.error-msg{
+ margin-top:10px;
+ font-size:14px;
+}
+
+.success{
+ color:#2ecc71;
+}
+
+.error{
+ color:#ff4d4d;
+}
+
 </style>
 </head>
 <body>
@@ -39,154 +106,436 @@
 <h2>Create Account</h2>
 <p class="auth-subtitle">Join ProConnect</p>
 <div class="form-group">
-<label>Full Name</label>
-<input id="name" type="text" placeholder="Enter your name">
+<label for="name">Full Name</label>
+<input id="name"type="text" placeholder="Enter your name" autocomplete="name" required>
 </div>
 <div class="form-group">
-<label>Email</label>
-<input id="email" type="email" placeholder="Enter email">
+<label for="email">Email</label>
+<input id="email" type="email" placeholder="Enter email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required>
 </div>
 <div class="form-group">
-<label>Password</label>
-<input id="password" type="password" placeholder="Create password">
+<label for="password">Password</label>
+<div class="password-wrapper">
+<input id="password" type="password" placeholder="Create password" autocomplete="new-password" required>
+<span id="togglePassword">Show</span>
+</div>
+
 <div class="strength-container">
 <div id="strengthBar"></div>
 </div>
+
 <p id="strengthText">Password strength</p>
 <ul class="password-rules">
 <li id="rule-length">❌ At least 8 characters</li>
-<li id="rule-upper">❌ Uppercase letter</li>
-<li id="rule-lower">❌ Lowercase letter</li>
-<li id="rule-number">❌ Number</li>
+
+<li id="rule-upper"> ❌ Uppercase letter</li>
+
+<li id="rule-lower">
+ ❌ Lowercase letter
+</li>
+
+<li id="rule-number">
+ ❌ Number
+</li>
+
 <li id="rule-special">❌ Special character</li>
+
 </ul>
+
 </div>
+
 <div class="form-group">
-<label>Account Type</label>
-<select id="role">
-<option value="user">Job Seeker</option>
-<option value="recruiter">Recruiter</option>
-<option value="admin">Admin</option>
+
+<label for="role">
+ Account Type
+</label>
+
+<select id="role" required>
+
+<option value="user">
+ Job Seeker
+</option>
+
+<option value="recruiter">
+ Recruiter
+</option>
+
 </select>
+
 </div>
-<div id="errorMsg" class="error-msg"></div>
-<button id="registerBtn" disabled>Register</button>
+
+<div
+ id="errorMsg"
+ class="error-msg"
+></div>
+
+<button
+ id="registerBtn"
+ disabled
+>
+ Register
+</button>
+
 <p class="auth-footer">
-Already have an account?
-<a href="/auth/login.html">Login</a>
+
+ Already have an account?
+
+ <a href="/auth/login.html">
+  Login
+ </a>
+
 </p>
+
 </div>
+
 </div>
+
 <script>
-const API = "http://localhost:5000/api";
-const nameInput = document.getElementById("name");
-const emailInput = document.getElementById("email");
-const passwordInput = document.getElementById("password");
-const roleInput = document.getElementById("role");
-const strengthBar = document.getElementById("strengthBar");
-const strengthText = document.getElementById("strengthText");
-const registerBtn = document.getElementById("registerBtn");
-const errorMsg = document.getElementById("errorMsg");
-const rules = {
- length: document.getElementById("rule-length"),
- upper: document.getElementById("rule-upper"),
- lower: document.getElementById("rule-lower"),
- number: document.getElementById("rule-number"),
- special: document.getElementById("rule-special")
+
+const API =
+ window.location.hostname === "localhost"
+ ? "http://localhost:5000/api"
+ : "/api";
+
+const form = document.querySelector(".auth-card");
+
+const nameInput =
+ document.getElementById("name");
+
+const emailInput =
+ document.getElementById("email");
+
+const passwordInput =
+ document.getElementById("password");
+
+const roleInput =
+ document.getElementById("role");
+
+const strengthBar =
+ document.getElementById("strengthBar");
+
+const strengthText =
+ document.getElementById("strengthText");
+
+const registerBtn =
+ document.getElementById("registerBtn");
+
+const errorMsg =
+ document.getElementById("errorMsg");
+
+const togglePassword =
+ document.getElementById("togglePassword");
+
+const passwordRules =
+ document.querySelector(".password-rules");
+
+let currentStrength = 0;
+
+const validations = {
+
+ length: password =>
+  password.length >= 8,
+
+ upper: password =>
+  /[A-Z]/.test(password),
+
+ lower: password =>
+  /[a-z]/.test(password),
+
+ number: password =>
+  /[0-9]/.test(password),
+
+ special: password =>
+  /[!@#$%^&*()_\-+=\[\]{};:'",.<>/?\\|`]/.test(password)
+
 };
 
-passwordInput.addEventListener("input", () => {
- const password = passwordInput.value;
- let score = 0;
- if(password.length >= 8){
-  rules.length.innerHTML="✅ At least 8 characters";
-  score++;
- } else {
-  rules.length.innerHTML="❌ At least 8 characters";
- }
- if(/[A-Z]/.test(password)){
-  rules.upper.innerHTML="✅ Uppercase letter";
-  score++;
- } else {
-  rules.upper.innerHTML="❌ Uppercase letter";
- }
- if(/[a-z]/.test(password)){
-  rules.lower.innerHTML="✅ Lowercase letter";
-  score++;
- } else {
-  rules.lower.innerHTML="❌ Lowercase letter";
- }
- if(/[0-9]/.test(password)){
-  rules.number.innerHTML="✅ Number";
-  score++;
- } else {
-  rules.number.innerHTML="❌ Number";
- }
- if(/[!@#$%^&*]/.test(password)){
-  rules.special.innerHTML="✅ Special character";
-  score++;
- } else {
-  rules.special.innerHTML="❌ Special character";
- }
- const percent = (score/5)*100;
- strengthBar.style.width = percent + "%";
- if(percent <= 40){
-  strengthBar.className = "weak";
-  strengthText.innerText = "Weak password";
- }
- else if(percent <= 80){
-  strengthBar.className = "medium";
-  strengthText.innerText = "Medium password";
- }
- else{
-  strengthBar.className = "strong";
-  strengthText.innerText = "Strong password";
- }
- validateForm(percent);
-});
+const rules = {
 
-function validateForm(strength = 0){
- registerBtn.disabled =
-  !nameInput.value.trim() ||
-  !emailInput.value.trim() ||
-  strength < 80;
+ length:
+  document.getElementById("rule-length"),
+
+ upper:
+  document.getElementById("rule-upper"),
+
+ lower:
+  document.getElementById("rule-lower"),
+
+ number:
+  document.getElementById("rule-number"),
+
+ special:
+  document.getElementById("rule-special")
+
+};
+
+function updateRule(element, valid, text){
+
+ element.innerHTML =
+  `${valid ? "✅" : "❌"} ${text}`;
+
 }
-nameInput.oninput = validateForm;
-emailInput.oninput = validateForm;
 
-registerBtn.addEventListener("click", async () => {
- const name = nameInput.value.trim();
- const email = emailInput.value.trim().toLowerCase();
- const password = passwordInput.value.trim();
- const role = roleInput.value;
- errorMsg.innerText = "";
- registerBtn.innerText = "Creating...";
- registerBtn.disabled = true;
- try {
-  const res = await fetch(`${API}/auth/register`, {
-   method: "POST",
-   headers: {
-    "Content-Type": "application/json"
-   },
-   body: JSON.stringify({ name, email, password, role })
-  });
-  const data = await res.json();
-  if (!res.ok) {
-   throw new Error(data.message || "Registration failed");
-  }
-  errorMsg.style.color = "green";
-  errorMsg.innerText = "Account created! Redirecting...";
-  setTimeout(() => {
-   window.location.href = `/auth/verify-otp.html?email=${email}`;
-  }, 1000);
- } catch (err) {
-  errorMsg.style.color = "red";
-  errorMsg.innerText = err.message;
- } finally {
-  registerBtn.innerText = "Register";
-  registerBtn.disabled = false;
- }
+togglePassword.addEventListener("click", () => {
+
+ const isPassword =
+  passwordInput.type === "password";
+
+ passwordInput.type =
+  isPassword ? "text" : "password";
+
+ togglePassword.innerText =
+  isPassword ? "Hide" : "Show";
+
 });
+
+emailInput.addEventListener("input", () => {
+
+ emailInput.value =
+  emailInput.value.replace(/\s/g, "");
+
+ validateForm();
+
+});
+
+passwordInput.addEventListener("input", () => {
+
+ const password =
+  passwordInput.value;
+
+ let score = 0;
+
+ Object.keys(validations).forEach(key => {
+
+  const valid =
+   validations[key](password);
+
+  if(valid) score++;
+
+  const labels = {
+   length:"At least 8 characters",
+   upper:"Uppercase letter",
+   lower:"Lowercase letter",
+   number:"Number",
+   special:"Special character"
+  };
+
+  updateRule(
+   rules[key],
+   valid,
+   labels[key]
+  );
+
+ });
+
+ currentStrength =
+  (score / 5) * 100;
+
+ strengthBar.style.width =
+  `${currentStrength}%`;
+
+ strengthBar.classList.remove(
+  "weak",
+  "medium",
+  "strong"
+ );
+
+ if(score <= 2){
+
+  strengthBar.classList.add("weak");
+
+  strengthText.innerText =
+   "Weak password";
+
+  passwordRules.style.display =
+   "block";
+
+ }else if(score < 5){
+
+  strengthBar.classList.add("medium");
+
+  strengthText.innerText =
+   `Medium password (${currentStrength}%)`;
+
+  passwordRules.style.display =
+   "block";
+
+ }else{
+
+  strengthBar.classList.add("strong");
+
+  strengthText.innerText =
+   "Strong password";
+
+  passwordRules.style.display =
+   "none";
+
+ }
+
+ validateForm();
+
+});
+
+function validateForm(){
+
+ const emailPattern =
+  /^[a-zA-Z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/;
+
+ const valid =
+
+  nameInput.value.trim().length >= 3 &&
+
+  emailPattern.test(
+   emailInput.value.trim()
+  ) &&
+
+  currentStrength >= 80;
+
+ registerBtn.disabled = !valid;
+
+}
+
+[
+ nameInput,
+ emailInput,
+ passwordInput
+].forEach(input => {
+
+ input.addEventListener(
+  "input",
+  validateForm
+ );
+
+});
+
+document.addEventListener("keydown", e => {
+
+ if(
+  e.key === "Enter" &&
+  !registerBtn.disabled
+ ){
+
+  registerBtn.click();
+
+ }
+
+});
+
+let isSubmitting = false;
+
+registerBtn.addEventListener(
+ "click",
+ async () => {
+
+ if(
+  registerBtn.disabled ||
+  isSubmitting
+ ) return;
+
+ isSubmitting = true;
+
+ const name =
+  nameInput.value.trim();
+
+ const email =
+  emailInput.value
+   .trim()
+   .toLowerCase();
+
+ const password =
+  passwordInput.value.trim();
+
+ const role =
+  roleInput.value;
+
+ errorMsg.className =
+  "error-msg";
+
+ errorMsg.innerText = "";
+
+ registerBtn.innerText =
+  "Creating...";
+
+ registerBtn.disabled = true;
+
+ document.body.style.cursor =
+  "wait";
+
+ try{
+
+  const res =
+   await fetch(
+    `${API}/auth/register`,
+    {
+     method:"POST",
+
+     headers:{
+      "Content-Type":
+       "application/json"
+     },
+
+     body:JSON.stringify({
+      name,
+      email,
+      password,
+      role
+     })
+
+    }
+   );
+
+  const data =
+   await res.json();
+
+  if(!res.ok){
+
+   throw new Error(
+    data.message ||
+    "Registration failed"
+   );
+
+  }
+
+  errorMsg.classList.add(
+   "success"
+  );
+
+  errorMsg.innerText =
+   "Account created successfully";
+
+  setTimeout(() => {
+
+   window.location.href =
+    `/auth/verify-otp.html?email=${encodeURIComponent(email)}`;
+
+  },1000);
+
+ }catch(err){
+
+  errorMsg.classList.add(
+   "error"
+  );
+
+  errorMsg.innerText =
+   err.message ||
+   "Something went wrong";
+
+ }finally{
+
+  isSubmitting = false;
+
+  document.body.style.cursor =
+   "default";
+
+  registerBtn.innerText =
+   "Register";
+
+  validateForm();
+
+ }
+
+});
+
 </script>
 </body>
 </html>

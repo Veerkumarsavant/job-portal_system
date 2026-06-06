@@ -19,7 +19,17 @@ const {
   addCertificate,
   addSkill,
   uploadResume,
-  uploadCover
+  uploadCover,
+  deleteEducation,
+  deleteProject,
+  deleteCertificate,
+  deleteSkill,
+  updateEducation,
+  updateProject,
+  updateCertificate,
+  updateSkill,
+  viewProfile,
+  uploadAvatar
 } = require("../controllers/userController");
 router.post("/view/:id", protect, trackProfileView);
 router.get("/", protect, getAllUsers);
@@ -43,30 +53,7 @@ router.post("/resume",protect,
   resumeUpload.single("resume"),
   uploadResume
 );
-//router.post("/cover", protect, upload.single("cover"), uploadCover);
-router.post("/upload-avatar",protect,
-  avatarUpload.single("avatar"),
-  async (req, res) => {
-    try {
-      if (!req.file) {
-        return res.status(400).json({ message: "No file uploaded" });
-      }
-      const user = await User.findById(req.user.id);
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
-      }
-
-      user.avatar = `/uploads/avatars/${req.file.filename}`;
-      await user.save();
-
-      res.json({ url: user.avatar });
-
-    } catch (err) {
-      console.error(err);
-      res.status(500).json({ message: err.message });
-    }
-  }
-);
+router.post("/upload-avatar",protect,avatarUpload.single("avatar"),uploadAvatar);
 
 router.post("/cover",protect,coverUpload.single("cover"),
   async (req, res) => {
@@ -94,4 +81,12 @@ router.post("/cover",protect,coverUpload.single("cover"),
   }
 );
 router.get("/:id", protect, getUser);
+router.put("/education/:index",protect,updateEducation);
+router.delete("/education/:index",protect,deleteEducation);
+router.put("/projects/:index",protect,updateProject);
+router.delete("/projects/:index",protect,deleteProject);
+router.put("/certificates/:index",protect,updateCertificate);
+router.delete("/certificates/:index",protect,deleteCertificate);
+router.put("/skills/:index",protect,updateSkill);
+router.delete("/skills/:index",protect,deleteSkill);
 module.exports = router;

@@ -1,7 +1,10 @@
 //const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
-const {sendPasswordResetEmail,sendEmail} = require("../utils/emailService");
+const {
+  sendPasswordResetEmail,
+  sendVerificationEmail
+} = require("../utils/emailService");
 const generateResetToken = require("../utils/generateResetToken");
 const { generateAccessToken } = require("../utils/generateToken");
 const { verify2FA } = require("../utils/2fa");
@@ -9,40 +12,36 @@ const { verify2FA } = require("../utils/2fa");
 const register = async (req, res) => {
   try {
     const { name, email, password, role } = req.body;
+    if (
+  password.length < 8 ||
+  !/[A-Z]/.test(password) ||
+  !/[a-z]/.test(password) ||
+  !/[0-9]/.test(password) ||
+  !/[!@#$%^&*()_\-+=\[\]{};:'",.<>/?\\|`]/.test(password)
+) {
+  return res.status(400).json({
+    message:
+      "Password must be at least 8 characters and contain uppercase, lowercase, number and special character"
+  });
+}
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const existing = await User.findOne({ email });
     if (existing && existing.isVerified) {
       return res.status(400).json({ message: "Email already exists" });
     }
     if (existing && !existing.isVerified) {
-      await sendEmail({
-        to: email,
-        subject: "Verify Your Email",
-        html: `
-          <div style="font-family:Arial">
-            <h2>ProConnect OTP</h2>
-            <p>Your OTP is:</p>
-            <h1 style="color:#0a66c2">${otp}</h1>
-            <p>This OTP expires in 10 minutes.</p>
-          </div>
-        `
+      await sendVerificationEmail({
+        email,
+        emailOTP: otp
       });
       existing.emailOTP = otp;
       existing.otpExpires = Date.now() + 10 * 60 * 1000;
       await existing.save();
       return res.json({ message: "OTP resent" });
     }
-    await sendEmail({
-      to: email,
-      subject: "Verify Your Email",
-      html: `
-        <div style="font-family:Arial">
-          <h2>Welcome to ProConnect</h2>
-          <p>Your OTP is:</p>
-          <h1 style="color:#0a66c2">${otp}</h1>
-          <p>This OTP expires in 10 minutes.</p>
-        </div>
-      `
+    await sendVerificationEmail({
+      email,
+      emailOTP: otp
     });
     await User.create({
       name,
@@ -97,18 +96,15 @@ const resendOTP = async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
+    if (user.isVerified) {
+      return res.status(400).json({
+        message: "User already verified"
+      });
+    }
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    await sendEmail({
-      to: email,
-      subject: "Resend OTP",
-      html: `
-        <div style="font-family:Arial">
-          <h2>ProConnect OTP</h2>
-          <p>Your new OTP is:</p>
-          <h1 style="color:#0a66c2">${otp}</h1>
-          <p>This OTP expires in 10 minutes.</p>
-        </div>
-      `
+    await sendVerificationEmail({
+      email,
+      emailOTP: otp
     });
     user.emailOTP = otp;
     user.otpExpires = Date.now() + 10 * 60 * 1000;
@@ -157,8 +153,17 @@ const login = async (req, res) => {
       }
     });
   } catch (err) {
-    res.status(500).json({ message: "Login failed" });
-  }
+
+  console.error(
+    "❌ Login error:",
+    err.message
+  );
+
+  res.status(500).json({
+    message: "Login failed"
+  });
+
+}
 };
 const verify2FALogin = async (req, res) => {
   try {
@@ -201,34 +206,52 @@ const forgotPassword = async (req, res) => {
     });
   }
 };
+
 const resetPassword = async (req, res) => {
+
   try {
-    const token = req.params.token;
-    const { password } = req.body;
-    if (!password || password.length < 8) {
-      return res.status(400).json({ message: "Weak password" });
-    }
+
+    const { token, password } = req.body;
+
+    if (!/^\d{4}$/.test(password)) {
+
+  return res.status(400).json({
+    message: "Password must be exactly 4 digits"
+  });
+
+}
+
     const decoded = jwt.verify(
       token,
       process.env.JWT_SECRET
     );
+
     const user = await User.findById(decoded.id);
+
     if (!user) {
-      return res.status(400).json({ message: "Invalid token" });
+      return res.status(400).json({
+        message: "Invalid token"
+      });
     }
-    if (
-      decoded.tokenVersion !== undefined &&
-      decoded.tokenVersion !== user.tokenVersion
-    ) {
-      return res.status(400).json({ message: "Token invalidated" });
-    }
+
     user.password = password;
-    user.tokenVersion = (user.tokenVersion || 0) + 1;
+
     await user.save();
-    res.json({ message: "Password reset successful" });
+
+    res.json({
+      message: "Password reset successful"
+    });
+
   } catch (err) {
-    res.status(400).json({ message: "Invalid or expired token" });
+
+    console.log("RESET ERROR:", err.message);
+
+    res.status(400).json({
+      message: err.message
+    });
+
   }
+
 };
 
 module.exports = {

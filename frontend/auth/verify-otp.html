@@ -123,7 +123,11 @@ inputs.forEach((input, index) => {
 inputs[0].addEventListener("paste", (e) => {
  const paste = e.clipboardData.getData("text").trim();
  if(paste.length === 6){
-  inputs.forEach((input, i)=> input.value = paste[i]);
+  inputs.forEach((input, i) => {
+  input.value = paste[i] || "";
+});
+
+inputs[5].focus();
  }
 });
 function getOTP(){
@@ -146,7 +150,13 @@ verifyBtn.addEventListener("click", async ()=>{
    headers:{ "Content-Type":"application/json" },
    body: JSON.stringify({ email, otp })
   });
-  const data = await res.json();
+  let data;
+
+try {
+  data = await res.json();
+} catch {
+  throw new Error("Invalid server response");
+}
   if(!res.ok) throw new Error(data.message);
   msg.className = "success";
   msg.innerText = "Verified! Logging in...";
@@ -189,13 +199,20 @@ resendBtn.addEventListener("click", async ()=>{
    headers:{ "Content-Type":"application/json" },
    body: JSON.stringify({ email })
   });
-  const data = await res.json();
+  let data;
+
+try {
+  data = await res.json();
+} catch {
+  throw new Error("Invalid server response");
+}
   if(!res.ok) throw new Error(data.message);
   msg.className = "success";
   msg.innerText = "New OTP sent";
   timeLeft = 30;
   timerEl.innerText = `Resend in ${timeLeft}s`;
-  timer = setInterval(()=>{
+  clearInterval(timer);
+timer = setInterval(()=>{
     timeLeft--;
     timerEl.innerText = `Resend in ${timeLeft}s`;
     if(timeLeft <= 0){

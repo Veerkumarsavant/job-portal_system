@@ -25,7 +25,8 @@ const notificationSchema = new mongoose.Schema(
         "job_application",
         "job_post",
         "message",
-        "system"
+        "system",
+        "profile_view"
       ],
       index: true
     },
