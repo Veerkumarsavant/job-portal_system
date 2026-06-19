@@ -50,9 +50,7 @@
   <div class="profile-row">
     <div class="avatar-wrapper">
       <img id="profile-img" src="/images/default-avatar.png" alt="Profile avatar" loading="lazy" >
-  <button type="button" class="avatar-edit-btn edit-btn" aria-label="Change profile picture" onclick="document.getElementById('avatarUpload').click()">
-        ✏️
-      </button>
+  <button type="button" class="avatar-edit-btn edit-btn" aria-label="Change profile picture" onclick="document.getElementById('avatarUpload').click()"> ✏️</button>
       <input type="file" id="avatarUpload" accept="image/*" hidden>
     </div>
     <div class="profile-meta">
@@ -164,19 +162,13 @@
 
 <script>
 
-function showToast(
- message,
- type = "info"
-){
+function showToast(message,type = "info"){
 
- const toast =
-  document.createElement("div");
+ const toast =document.createElement("div");
 
- toast.className =
-  `toast toast-${type}`;
+ toast.className =`toast toast-${type}`;
 
- toast.textContent =
-  message;
+ toast.textContent = message;
 
  document.body.appendChild(toast);
 

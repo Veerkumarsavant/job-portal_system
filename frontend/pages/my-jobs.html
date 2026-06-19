@@ -1,61 +1,26 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8">
-  <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1.0"
-  >
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Applications | ProConnect</title>
-
   <link rel="stylesheet" href="../css/my-jobs.css">
 </head>
-
 <body>
-
-  <!-- ================= NAVBAR ================= -->
-
   <header class="navbar">
-
-    <h2 class="logo">
-      ProConnect
-    </h2>
-
+    <h2 class="logo">      ProConnect</h2>
     <nav class="nav-links">
       <a href="/pages/feed.html">Feed</a>
       <a href="/pages/jobs.html">Jobs</a>
-      <a href="/pages/profile.html">Profile</a>
+      <a href="/user/profile.html">Profile</a>
     </nav>
-
-    <button
-      class="logout-btn"
-      onclick="logout()"
-    >
-      Logout
-    </button>
-
+    <button class="logout-btn" onclick="logout()">Logout</button>
   </header>
-
-  <!-- ================= PAGE ================= -->
-
   <main class="page-container">
-
     <div class="page-header">
-
-      <h1>
-        My Applications
-      </h1>
-
-      <p>
-        Track all jobs you have applied for
-      </p>
-
+      <h1> My Applications</h1>
+      <p>Track all jobs you have applied for</p>
     </div>
-
-    <!-- ================= APPLICATIONS ================= -->
-
     <div
       id="applications"
       class="applications-grid"
@@ -203,90 +168,37 @@
 
         }
 
-        /* ================= RENDER ================= */
-
         applicationsContainer.innerHTML =
           apps.map(app => {
-
             const job = app.job || {};
-
             return `
               <div class="application-card">
-
                 <div class="card-top">
-
                   <div>
-
-                    <h3 class="job-title">
-                      ${job.title || "Untitled Job"}
-                    </h3>
-
-                    <p class="company-name">
-                      ${job.company || "Unknown Company"}
-                    </p>
-
+                    <h3 class="job-title">${job.title || "Untitled Job"}</h3>
+                    <p class="company-name">${job.company || "Unknown Company"}</p>
                   </div>
-
-                  <span class="${getStatusClass(app.status)}">
-                    ${app.status || "Pending"}
-                  </span>
-
+                  <span class="${getStatusClass(app.status)}">${app.status || "Pending"}</span>
                 </div>
-
                 <div class="job-meta">
-
-                  <span>
-                    📍 ${job.location || "Remote"}
-                  </span>
-
-                  <span>
-                    💼 ${job.type || "Full-time"}
-                  </span>
-
+                  <span>📍 ${job.location || "Remote"}</span>
+                  <span>💼 ${job.type || "Full-time"}</span>
                 </div>
-
                 <div class="card-footer">
-
-                  <a
-                    href="/pages/jobs.html?id=${job._id}"
-                    class="view-btn"
-                  >
-                    View Job
-                  </a>
-
+                  <a href="/pages/jobs.html?id=${job._id}" class="view-btn">View Job</a>
                 </div>
-
-              </div>
-            `;
-
+              </div>`;
           }).join("");
-
       } catch (err) {
-
         console.error(err);
-
         applicationsContainer.innerHTML = `
           <div class="error-state">
-
-            <h3>
-              Failed to load applications
-            </h3>
-
-            <p>
-              Please try again later.
-            </p>
-
-          </div>
-        `;
-
+            <h3>Failed to load applications</h3>
+            <p>Please try again later.</p>
+          </div>`;
       }
-
     }
-
     loadApplications();
-
   </script>
-
 </body>
-
 </html>

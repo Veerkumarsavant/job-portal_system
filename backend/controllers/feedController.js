@@ -9,10 +9,18 @@ const getSmartFeed = async (req, res) => {
     const page = parseInt(req.query.page) || 1;
     const limit = 10;
     const skip = (page - 1) * limit;
-    const cacheKey = `feed:${userId}:page:${page}`;
+    let version = "0";
     try {
-      const cached = await redisClient.get(cacheKey);
-      if (cached) return res.json(JSON.parse(cached));
+      if (redisClient) {
+        version = (await redisClient.get("feed:version")) || "0";
+      }
+    } catch {}
+    const cacheKey = `feed:${userId}:version:${version}:page:${page}`;
+    try {
+      if (redisClient) {
+        const cached = await redisClient.get(cacheKey);
+        if (cached) return res.json(JSON.parse(cached));
+      }
     } catch {}
     const posts = await Post.find({
       $or: [
@@ -67,11 +75,19 @@ const getFeed = async (req, res) => {
     const page = parseInt(req.query.page) || 1;
     const limit = 10;
     const skip = (page - 1) * limit;
-    const cacheKey = `feed:${userId}:page:${page}`;
+    let version = "0";
     try {
-      const cached = await redisClient.get(cacheKey);
-      if (cached) {
-        return res.json(JSON.parse(cached));
+      if (redisClient) {
+        version = (await redisClient.get("feed:version")) || "0";
+      }
+    } catch {}
+    const cacheKey = `feed:${userId}:version:${version}:page:${page}`;
+    try {
+      if (redisClient) {
+        const cached = await redisClient.get(cacheKey);
+        if (cached) {
+          return res.json(JSON.parse(cached));
+        }
       }
     } catch {
       console.log("Redis read skipped");

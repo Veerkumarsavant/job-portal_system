@@ -151,45 +151,20 @@ function attachEvents() {
 }
 
 function handleInput() {
-
   clearTimeout(saveTimeout);
-
-  saveTimeout =
-    setTimeout(() => {
-
-      resumeData.name =
-        nameInput.value.trim();
-
-      resumeData.title =
-        titleInput.value.trim();
-
-      resumeData.email =
-        emailInput.value.trim();
-
-      resumeData.phone =
-        phoneInput.value.trim();
-
-      resumeData.location =
-        locationInput.value.trim();
-
-      resumeData.linkedin =
-        linkedinInput.value.trim();
-
-      resumeData.github =
-        githubInput.value.trim();
-
-      resumeData.summary =
-        summaryInput.value.trim();
-
-      resumeData.skills =
-        skillsInput.value.trim();
-
+  saveTimeout =setTimeout(() => {
+      resumeData.name = nameInput.value.trim();
+      resumeData.title =titleInput.value.trim();
+      resumeData.email = emailInput.value.trim();
+      resumeData.phone = phoneInput.value.trim();
+      resumeData.location = locationInput.value.trim();
+      resumeData.linkedin = linkedinInput.value.trim();
+      resumeData.github = githubInput.value.trim();
+      resumeData.summary = summaryInput.value.trim();
+      resumeData.skills = skillsInput.value.trim();
       renderPreview();
-
       updateScore();
-
       autoSave();
-
     }, 300);
 
 }
@@ -555,19 +530,10 @@ function renderPreview() {
 }
 
 function updateScore() {
-
   let score = 0;
-
-  const skills =
-    (resumeData.skills || "")
-    .toLowerCase();
-
-  const summary =
-    (resumeData.summary || "")
-    .toLowerCase();
-
+  const skills =(resumeData.skills || "").toLowerCase();
+  const summary = (resumeData.summary || "").toLowerCase();
   const atsKeywords = [
-
     "javascript",
     "react",
     "node",
@@ -613,36 +579,33 @@ function updateScore() {
       skills.includes(keyword) ||
       summary.includes(keyword)
     );
-
-  score += Math.min(
+    score += Math.min(
   matchedKeywords.length * 3,
   30
 );
 
-  if (
-    resumeData.experience.length
-  )
-    score += 20;
+if (resumeData.experience.length)
+  score += 20;
 
-  if (
-    resumeData.education.length
-  )
-    score += 10;
+if (resumeData.education.length)
+  score += 10;
 
-  if (
-    resumeData.projects.length
-  )
-    score += 10;
+if (resumeData.projects.length)
+  score += 10;
 
-  score =
-    Math.min(score, 100);
+score = Math.max(
+  0,
+  Math.min(score, 100)
+);
 
-  scoreBar.style.width =
-    `${score}%`;
+if (scoreBar) {
+  scoreBar.style.width = `${score}%`;
+}
 
-  scorePercent.textContent =
-    `${score}%`;
-
+if (scorePercent) {
+  scorePercent.textContent = `${score}%`;
+}
+  
 }
 
 function autoSave() {
@@ -677,14 +640,6 @@ function autoSave() {
 
     }, 1000);
 
-  setTimeout(() => {
-
-    showStatus(
-      "Saved"
-    );
-
-  }, 500);
-
 }
 
 function showStatus(
@@ -702,7 +657,7 @@ function showStatus(
 async function saveResumeToServer() {
   try {
     const token =
-      localStorage.getItem("token");
+      localStorage.getItem("accessToken");
 
     const payload = {
       ...resumeData,
@@ -713,15 +668,9 @@ async function saveResumeToServer() {
         .filter(Boolean)
     };
 
-    const endpoint =
-      resumeData._id
-        ? `${RESUME_API}/${resumeData._id}`
-        : `${RESUME_API}`;
+    const endpoint =resumeData._id? `${RESUME_API}/${resumeData._id}`: `${RESUME_API}`;
 
-    const method =
-      resumeData._id
-        ? "PUT"
-        : "POST";
+    const method = resumeData._id? "PUT": "POST";
 
     const response =
       await fetch(endpoint, {
@@ -763,11 +712,14 @@ async function saveResumeToServer() {
       );
     }
 
+    showStatus("Saved");
+
   } catch (err) {
     console.error(
       "Server save failed:",
       err
     );
+    showStatus("Save failed ⚠");
   }
 }
 
@@ -1006,38 +958,31 @@ function downloadResume() {
 }
 
 async function shareResume() {
-
   if (!resumeData._id) {
-
-    alert(
-      "Save resume first."
-    );
-
+    alert("Save resume first.");
     return;
-
   }
 
   const shareLink =`${window.location.origin}/resume/${resumeData._id}`;
-
   try {
-
-    await navigator.clipboard
-      .writeText(shareLink);
-
-    alert(
-      "Share link copied."
-    );
-
-  } catch {
-
-    alert(
-      "Failed to copy link."
-    );
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(shareLink);
+    } else {
+      const textarea = document.createElement("textarea");
+      textarea.value =shareLink;
+      document.body.appendChild( textarea);
+      textarea.select();
+      document.execCommand("copy");
+      textarea.remove();
+    }
+    alert("Share link copied.");
+  } catch (err) {
+    console.error("Copy failed:", err);
+    prompt("Copy this link manually:",shareLink);
 
   }
 
 }
-
 function saveVersion() {
 
   const versions =
@@ -1164,19 +1109,15 @@ function restoreVersion(
 }
 
 function addExperience() {
-
   resumeData.experience.push({
-
     role: "",
-
     company: "",
-
     duration: ""
-
   });
-
   renderExperience();
-
+  renderPreview();
+  updateScore();
+  autoSave();
 }
 
 function renderExperience() {
@@ -1216,7 +1157,7 @@ function renderExperience() {
 
         <input
           placeholder="Duration"
-          value="${item.duration || ""}"
+          value="${escapeHTML(item.duration || "")}"
           onchange="
             updateExperience(
               ${index},
@@ -1259,21 +1200,12 @@ function removeExperience(index) {
 
 }
 
-function updateExperience(
-  index,
-  field,
-  value
-) {
-
-  if (
-    !resumeData.experience[index]
-  ) return;
-
-  resumeData.experience[index][field] =
-    value;
+function updateExperience(index,field,value) {
+  if (!resumeData.experience[index]) return;
+  resumeData.experience[index][field] =value;
 
   renderPreview();
-
+  updateScore();
   autoSave();
 
 }
@@ -1281,14 +1213,14 @@ function updateExperience(
 function addEducation() {
 
   resumeData.education.push({
-
     degree: "",
-
     college: ""
-
   });
 
   renderEducation();
+  renderPreview();
+  updateScore();
+  autoSave();
 
 }
 
@@ -1305,7 +1237,7 @@ function renderEducation() {
 
         <input
           placeholder="Degree"
-          value="${item.degree || ""}"
+          value="${escapeHTML(item.degree || "")}"
           onchange="
             updateEducationItem(
               ${index},
@@ -1317,7 +1249,7 @@ function renderEducation() {
 
         <input
           placeholder="College"
-          value="${item.college || ""}"
+          value="${escapeHTML(item.college || "")}"
           onchange="
             updateEducationItem(
               ${index},
@@ -1344,37 +1276,19 @@ function renderEducation() {
 }
 
 function removeEducation(index) {
-
-  resumeData.education.splice(
-    index,
-    1
-  );
-
+  resumeData.education.splice(index,1);
   renderEducation();
-
   renderPreview();
-
   updateScore();
-
   autoSave();
-
 }
 
-function updateEducationItem(
-  index,
-  field,
-  value
-) {
-
-  if (
-    !resumeData.education[index]
-  ) return;
-
-  resumeData.education[index][field] =
-    value;
+function updateEducationItem(index,field,value) {
+  if (!resumeData.education[index]) return;
+  resumeData.education[index][field] =value;
 
   renderPreview();
-
+  updateScore();
   autoSave();
 
 }
@@ -1382,14 +1296,14 @@ function updateEducationItem(
 function addProject() {
 
   resumeData.projects.push({
-
     name: "",
-
     description: ""
-
   });
 
   renderProjects();
+  renderPreview();
+  updateScore();
+  autoSave();
 
 }
 
@@ -1406,7 +1320,7 @@ function renderProjects() {
 
         <input
           placeholder="Project Name"
-          value="${item.name || ""}"
+          value="${escapeHTML(item.name || "")}"
           onchange="
             updateProject(
               ${index},
@@ -1461,37 +1375,24 @@ function removeProject(index) {
 
 }
 
-function updateProject(
-  index,
-  field,
-  value
-) {
-
-  if (
-    !resumeData.projects[index]
-  ) return;
-
-  resumeData.projects[index][field] =
-    value;
-
+function updateProject( index,field,value) {
+  if (!resumeData.projects[index]) return;
+  resumeData.projects[index][field] =value;
   renderPreview();
-
+  updateScore();
   autoSave();
 
 }
 
 function addCertification() {
-
   resumeData.certifications.push({
-
     name: "",
-
     organization: ""
-
   });
-
   renderCertifications();
-
+  renderPreview();
+  updateScore();
+  autoSave();
 }
 
 function renderCertifications() {
@@ -1507,7 +1408,7 @@ function renderCertifications() {
 
         <input
           placeholder="Certificate Name"
-          value="${item.name || ""}"
+          value="${escapeHTML(item.name || "")}"
           onchange="
             updateCertification(
               ${index},
@@ -1519,7 +1420,7 @@ function renderCertifications() {
 
         <input
           placeholder="Organization"
-          value="${item.organization || ""}"
+          value="${escapeHTML(item.organization || "")}"
           onchange="
             updateCertification(
               ${index},
@@ -1562,21 +1463,11 @@ function removeCertification(index) {
 
 }
 
-function updateCertification(
-  index,
-  field,
-  value
-) {
-
-  if (
-    !resumeData.certifications[index]
-  ) return;
-
-  resumeData.certifications[index][field] =
-    value;
-
+function updateCertification(index,field,value) {
+  if (!resumeData.certifications[index]) return;
+  resumeData.certifications[index][field] =value;
   renderPreview();
-
+  updateScore();
   autoSave();
 
 }
@@ -1600,8 +1491,12 @@ async function uploadResume() {
       "resumeFile"
     );
 
-  const file =
-    fileInput.files[0];
+  if (!fileInput) {
+  alert("Resume file input not found");
+  return;
+}
+
+const file = fileInput.files?.[0];
 
   if (!file) {
 

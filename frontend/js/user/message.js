@@ -14,7 +14,7 @@ async function init() {
 
   try {
 
-    currentUser =await apiGet("/auth/me");
+    currentUser = await apiGet("/auth/me");
 
     if (!currentUser) return;
 
@@ -89,12 +89,11 @@ async function loadConversations() {
     div.innerHTML = `
       <div class="conv-avatar">
 
-        <img src="${
-            profilePic &&
-            profilePic.startsWith("http")
-              ? profilePic
-              : getFileUrl(user.profilePicture)
-          }"
+        <img src="${profilePic &&
+        profilePic.startsWith("http")
+        ? profilePic
+        : getFileUrl(user.profilePicture)
+      }"
           alt="${user.name}">
 
         <span
@@ -186,15 +185,14 @@ async function openChat(user) {
     "chatAvatar"
   ).innerHTML = `
     <img
-      src="${
-        user.profilePicture
-          ? (
-              user.profilePicture.startsWith("http")
-              ? user.profilePicture
-              : API + user.profilePicture
-            )
-          : "/images/default-avatar.png"
-      }"
+      src="${user.profilePicture
+      ? (
+        user.profilePicture.startsWith("http")
+          ? user.profilePicture
+          : API + user.profilePicture
+      )
+      : "/images/default-avatar.png"
+    }"
       alt="${user.name}">
   `;
 
@@ -214,18 +212,18 @@ async function openChat(user) {
 
   let messages = [];
 
-try {
+  try {
 
-  messages =
-    await apiGet(
-      `/messages/${chatUserId}`
-    );
+    messages =
+      await apiGet(
+        `/messages/${chatUserId}`
+      );
 
-} catch (err) {
+  } catch (err) {
 
-  console.error(err);
+    console.error(err);
 
-}
+  }
 
   if (!messages.length) {
 
@@ -246,6 +244,7 @@ try {
   }
 
   messages.forEach(msg => {
+    console.log("MESSAGE:", msg);
 
     if (msg.image) {
 
@@ -301,21 +300,9 @@ async function sendMessage() {
 
   try {
 
-    await apiPost(
-      `/messages/${activeChatUser}`,
-      { text }
-    );
-
-    appendMessage(
-      text,
-      "outgoing"
-    );
-
-    const preview =
-      document.querySelector(
-        `[data-userid="${activeChatUser}"] .conv-message`
-      );
-
+    await apiPost(`/messages/${activeChatUser}`, { text });
+    appendMessage(text, "outgoing");
+    const preview = document.querySelector(`[data-userid="${activeChatUser}"] .conv-message`);
     if (preview) {
       preview.innerText = text;
     }
@@ -351,105 +338,80 @@ async function sendMessage() {
 
 }
 
-socket.on("receiveMessage",msg => {
-    const senderId =msg.sender?._id || msg.sender;
-    const preview =document.querySelector(
-        `[data-userid="${senderId}"] .conv-message`
+socket.on("receiveMessage", msg => {
+  const senderId = msg.sender?._id || msg.sender;
+  const preview = document.querySelector(
+    `[data-userid="${senderId}"] .conv-message`
+  );
+
+  if (preview) {
+    preview.innerText = msg.image ? "📷 Image" : msg.text;
+  }
+  const item = document.querySelector(`[data-userid="${senderId}"]`);
+
+  if (item) {
+    const parent = item.parentElement;
+    parent.prepend(item);
+  }
+
+  if (
+    senderId === activeChatUser
+  ) {
+
+    if (msg.image) {
+
+      appendImageMessage(
+        msg.image,
+        "incoming"
       );
-
-    if (preview) {
-      preview.innerText =msg.image? "📷 Image": msg.text;
-    }
-    const item =document.querySelector(`[data-userid="${senderId}"]`);
-
-if (item) {
-
-  const parent =
-    item.parentElement;
-
-  parent.prepend(item);
-
-}
-
-    if (
-      senderId === activeChatUser
-    ) {
-
-      if (msg.image) {
-
-        appendImageMessage(
-          msg.image,
-          "incoming"
-        );
-
-      } else {
-
-        appendMessage(
-          msg.text,
-          "incoming"
-        );
-
-      }
 
     } else {
 
-      unreadCounts[senderId] =
-        (unreadCounts[senderId] || 0)
-        + 1;
-
-      updateBadge(senderId);
+      appendMessage(
+        msg.text,
+        "incoming"
+      );
 
     }
 
+  } else {
+
+    unreadCounts[senderId] =
+      (unreadCounts[senderId] || 0)
+      + 1;
+
+    updateBadge(senderId);
+
   }
+
+}
 );
 
 function escapeHTML(text) {
-
-  const div =
-    document.createElement("div");
-
+  const div = document.createElement("div");
   div.innerText = text;
-
   return div.innerHTML;
 
 }
 
-function appendMessage(
-  text,
-  type
-) {
-
-  const container =document.getElementById(
-      "messages"
-    );
-
-  const placeholder =container.querySelector(
-      ".chat-placeholder"
-    );
-
-  if (placeholder)
-    placeholder.remove();
-
-  const msg =document.createElement("div");
-
-  msg.className =`message ${type}`;
-
+function appendMessage(text, type) {
+  const container = document.getElementById("messages");
+  const placeholder = container.querySelector(".chat-placeholder");
+  if (placeholder) placeholder.remove();
+  const msg = document.createElement("div");
+  msg.className = `message ${type}`;
   msg.innerHTML = `
     <div class="message-content">
       ${escapeHTML(text)}
     </div>
-
     <div class="message-time">
-
       ${new Date().toLocaleTimeString(
-        [],
-        {
-          hour: "2-digit",
-          minute: "2-digit"
-        }
-      )}
-
+    [],
+    {
+      hour: "2-digit",
+      minute: "2-digit"
+    }
+  )}
     </div>
   `;
 
@@ -457,258 +419,217 @@ function appendMessage(
 
   requestAnimationFrame(() => {
 
-    container.scrollTop =
-      container.scrollHeight;
+    container.scrollTop = container.scrollHeight;
 
   });
 
 }
 
-function appendImageMessage(
-  image,
-  type
-) {
+function appendImageMessage(image, type) {
 
-  const container =
-    document.getElementById(
-      "messages"
-    );
+  console.log("IMAGE RECEIVED:", image);
 
-  const placeholder =
-    container.querySelector(
-      ".chat-placeholder"
-    );
-
+  if (!image) {
+    console.error("Image path is undefined");
+    return;
+  }
+  const container = document.getElementById("messages");
+  const placeholder = container.querySelector(".chat-placeholder");
   if (placeholder)
     placeholder.remove();
 
   const msg = document.createElement("div");
-
   msg.className = `message ${type}`;
-
   msg.innerHTML = `
-    <img loading='lazy' src="${
-        image && image.startsWith("http")
-          ? image
-          : API + image
-      }"
+    <img loading='lazy' src="${image && image.startsWith("http")
+      ? image
+      : API + image
+    }"
       class="chat-image"
       alt="Image">
 
     <div class="message-time">
 
       ${new Date().toLocaleTimeString(
-        [],
-        {
-          hour: "2-digit",
-          minute: "2-digit"
-        }
-      )}
+      [],
+      {
+        hour: "2-digit",
+        minute: "2-digit"
+      }
+    )}
 
     </div>
   `;
 
   container.appendChild(msg);
+  msg.querySelector("img").onclick = () => {
+    const imageUrl = image && image.startsWith("http") ? image : API + image;
+    const newTab = window.open(imageUrl, "_blank", "noopener,noreferrer");
 
-msg.querySelector("img")
-.onclick = () => {
+    if (newTab) {
+      newTab.opener = null;
+    }
 
-  const imageUrl =
-    image &&
-    image.startsWith("http")
-      ? image
-      : API + image;
+  };
 
-  const newTab =window.open(imageUrl,"_blank","noopener,noreferrer");
+  requestAnimationFrame(() => {
 
-if (newTab) {
-  newTab.opener = null;
+    container.scrollTop =
+      container.scrollHeight;
+
+  });
 }
 
-};
+document.getElementById("imageUpload").addEventListener("change", async function () {
 
-requestAnimationFrame(() => {
+  if (this.uploading)
+    return;
 
-  container.scrollTop =
-    container.scrollHeight;
+  this.uploading = true;
+  const file =
+    this.files[0];
 
-});
-}
+  if (
+    !file ||
+    !activeChatUser
+  ) {
 
-document.getElementById("imageUpload").addEventListener(
-  "change",
-  async function () {
+    this.uploading = false;
 
-    if (this.uploading)
-      return;
+    return;
 
-    this.uploading = true;
-    const file =
-  this.files[0];
+  }
 
-    if (
-  !file ||
-  !activeChatUser
-) {
-
-  this.uploading = false;
-
-  return;
-
-}
-
-if (
-  !file.type.startsWith("image/")
-) {
-  alert(
-    "Only image files allowed"
-  );
-
-  this.uploading = false;
-
-  return;
-
-}
-
-if (
-  file.size > 5 * 1024 * 1024
-) {
-
-  alert(
-    "Image must be under 5MB"
-  );
-
-  this.uploading = false;
-
-  return;
-
-}
-
-    
-
-    const formData =
-      new FormData();
-
-    formData.append(
-      "image",
-      file
+  if (
+    !file.type.startsWith("image/")
+  ) {
+    alert(
+      "Only image files allowed"
     );
 
-    try {
+    this.uploading = false;
 
-      const res =
-        await fetch(
-          `${API}/messages/${activeChatUser}/image`,
-          {
-            method: "POST",
+    return;
 
-            headers: {
-              Authorization:
-                `Bearer ${
-                  localStorage.getItem(
-                    "accessToken"
-                  )
-                }`
-            },
+  }
 
-            body: formData
-          }
-        );
+  if (
+    file.size > 5 * 1024 * 1024
+  ) {
 
-      const data =
-        await res.json();
+    alert(
+      "Image must be under 5MB"
+    );
 
-      if (!res.ok) {
+    this.uploading = false;
 
-        throw new Error(
-          data.message ||
-          "Image upload failed"
-        );
+    return;
 
+  }
+
+
+
+  const formData = new FormData();
+
+  formData.append("image", file);
+
+  try {
+
+    const res = await fetch(`${API}/messages/${activeChatUser}/image`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("accessToken")
+            }`
+        },
+
+        body: formData
       }
+    );
 
-      appendImageMessage(
-        data.image,
-        "outgoing"
+    const data = await res.json();
+    console.log("UPLOAD RESPONSE:", data);
+
+    if (!res.ok) {
+
+      throw new Error(
+        data.message ||
+        "Image upload failed"
       );
-
-      const preview =
-        document.querySelector(
-          `[data-userid="${activeChatUser}"] .conv-message`
-        );
-
-      if (preview) {
-        preview.innerText =
-          "📷 Image";
-      }
-
-      const item =
-        document.querySelector(
-          `[data-userid="${activeChatUser}"]`
-        );
-
-      if (item) {
-
-        const parent =
-          item.parentElement;
-
-        parent.prepend(item);
-
-      }
-
-      this.value = "";
-
-    } catch (err) {
-
-      console.error(
-        "Image upload error:",
-        err
-      );
-
-    } finally {
-
-      this.uploading = false;
 
     }
 
-  }
-);
+    appendImageMessage(data.image, "outgoing");
 
+    const preview = document.querySelector(`[data-userid="${activeChatUser}"] .conv-message`);
 
-socket.on("connect",() => {
-    console.log("Socket connected");
-  }
-);
-
-socket.on("disconnect",() => {
-    console.log("Socket disconnected"
-    );
-
-  }
-);
-
-document.getElementById("sendBtn").onclick =sendMessage;
-document.getElementById("messageInput").addEventListener("keypress",e => {
-    if (e.key === "Enter") {
-      sendMessage();
+    if (preview) {
+      preview.innerText = "📷 Image";
     }
 
+    const item = document.querySelector(`[data-userid="${activeChatUser}"]`);
+
+    if (item) {
+
+      const parent = item.parentElement;
+
+      parent.prepend(item);
+
+    }
+
+    this.value = "";
+
+  } catch (err) {
+
+    console.error(
+      "Image upload error:",
+      err
+    );
+
+  } finally {
+
+    this.uploading = false;
+
   }
+
+}
+);
+
+
+socket.on("connect", () => {
+  console.log("Socket connected");
+}
+);
+
+socket.on("disconnect", () => {
+  console.log("Socket disconnected"
+  );
+
+}
+);
+
+document.getElementById("sendBtn").onclick = sendMessage;
+document.getElementById("messageInput").addEventListener("keypress", e => {
+  if (e.key === "Enter") {
+    sendMessage();
+  }
+
+}
 );
 
 function updateBadge(userId) {
 
-  const badge =document.getElementById(
-      `badge-${userId}`
-    );
+  const badge = document.getElementById(
+    `badge-${userId}`
+  );
 
   if (!badge) return;
 
   badge.innerText =
-  unreadCounts[userId];
+    unreadCounts[userId];
 
-badge.style.display =
-  "flex";
+  badge.style.display =
+    "flex";
 
 }
 
@@ -741,10 +662,9 @@ socket.on(
         const id =
           item.dataset.userid;
 
-        const dot =
-          document.getElementById(
-            `online-${id}`
-          );
+        const dot = document.getElementById(
+          `online-${id}`
+        );
 
         if (!dot) return;
 
@@ -776,18 +696,18 @@ input.addEventListener(
 
     const now = Date.now();
 
-if (now - lastTypingEmit > 500) {
+    if (now - lastTypingEmit > 500) {
 
-  socket.emit(
-    "typing",
-    {
-      to: activeChatUser
+      socket.emit(
+        "typing",
+        {
+          to: activeChatUser
+        }
+      );
+
+      lastTypingEmit = now;
+
     }
-  );
-
-  lastTypingEmit = now;
-
-}
 
     clearTimeout(
       typingTimeout
@@ -814,23 +734,23 @@ socket.on("userTyping",
     if (
       from === activeChatUser
     ) {
-      document.getElementById("typingIndicator").style.display ="flex";
+      document.getElementById("typingIndicator").style.display = "flex";
     }
 
   }
 );
 
-socket.on("userStoppedTyping",() => {
-    document.getElementById("typingIndicator").style.display ="none";
-  }
+socket.on("userStoppedTyping", () => {
+  document.getElementById("typingIndicator").style.display = "none";
+}
 );
 
-document.getElementById("searchInput").addEventListener("input",function () {
-    const value = this.value.toLowerCase();
-    document.querySelectorAll(".conversation-item").forEach(item => {
-        const name =item.querySelector(".conv-name").innerText.toLowerCase();
-        item.style.display =name.includes(value)? "flex": "none";
-      });
+document.getElementById("searchInput").addEventListener("input", function () {
+  const value = this.value.toLowerCase();
+  document.querySelectorAll(".conversation-item").forEach(item => {
+    const name = item.querySelector(".conv-name").innerText.toLowerCase();
+    item.style.display = name.includes(value) ? "flex" : "none";
+  });
 
-  }
+}
 );

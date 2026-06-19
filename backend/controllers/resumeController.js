@@ -14,7 +14,7 @@ const generateAIAnalysis = async (resume) => {
       : resume.skills || "";
 
     const response = await openai.responses.create({
-      model: "gpt-5",
+      model: "gpt-4o-mini",
       input: `
 Analyze this resume.
 
@@ -33,8 +33,10 @@ Return ONLY valid JSON:
 Name: ${resume.name || ""}
 Title: ${resume.title || ""}
 Skills: ${skills}
-Experience: ${resume.experience || ""}
-Education: ${resume.education || ""}
+Experience:${JSON.stringify(resume.experience || [],null,2)}
+Education:${JSON.stringify( resume.education || [], null, 2)}
+Projects:${JSON.stringify( resume.projects || [], null,2)}
+Certifications:${JSON.stringify(resume.certifications || [],null,2)}
 Summary: ${resume.summary || ""}
 `
     });
@@ -73,10 +75,14 @@ Summary: ${resume.summary || ""}
     }
 
   } catch (err) {
-    console.error(
-      "AI Analysis Error:",
-      err
-    );
+    if (err.status === 401) {
+      console.warn("⚠ OpenAI authentication failed: Invalid or missing API key.");
+    } else {
+      console.error(
+        "AI Analysis Error:",
+        err.message || err
+      );
+    }
 
     return null;
   }
@@ -210,6 +216,10 @@ const updateResume = async (req, res) => {
   summary: existingResume.summary,
   aiSummary: existingResume.aiSummary,
   skills: existingResume.skills,
+  experience: existingResume.experience,
+  education: existingResume.education,
+  projects: existingResume.projects,
+  certifications: existingResume.certifications,
   atsScore: existingResume.atsScore,
   createdAt: new Date()
 });
@@ -219,43 +229,41 @@ const updateResume = async (req, res) => {
     }
 
     await existingResume.save();
+    const allowedFields = [
+  "name",
+  "title",
+  "email",
+  "phone",
+  "location",
+  "linkedin",
+  "github",
+  "summary",
+  "skills",
+  "experience",
+  "education",
+  "projects",
+  "certifications"
+];
 
-    const updatedResume = await Resume.findByIdAndUpdate(
-      id,
-      req.body,
-      {
-        new: true,
-        runValidators: true
-      }
-    );
+const updates = {};
 
-    const shouldRegenerate =
-      req.body.name !== undefined ||
-      req.body.title !== undefined ||
-      req.body.skills !== undefined ||
-      req.body.summary !== undefined ||
-      req.body.experience !== undefined ||
-      req.body.education !== undefined;
+allowedFields.forEach(field => {
+  if (req.body[field] !== undefined) {
+    updates[field] = req.body[field];
+  }
+});
+    const updatedResume = await Resume.findByIdAndUpdate( id,{$set: updates}, { new: true, runValidators: true});
 
-    if (
-      shouldRegenerate &&
-      process.env.OPENAI_API_KEY
-    ) {
-      const aiResult =
-        await generateAIAnalysis(updatedResume);
+    const shouldRegenerate = ["name","title","skills","summary","experience","education","projects","certifications"
+    ].some(field => updates[field] !== undefined);
+
+    if (shouldRegenerate &&process.env.OPENAI_API_KEY) {
+      const aiResult = await generateAIAnalysis(updatedResume);
 
       if (aiResult) {
-        updatedResume.aiSummary =
-          aiResult.summary || "";
-
-        updatedResume.atsScore =
-  Number(aiResult.atsScore) || 0;
-
-updatedResume.aiSuggestions =
-  Array.isArray(aiResult.suggestions)
-    ? aiResult.suggestions
-    : [];
-
+        updatedResume.aiSummary =aiResult.summary || "";
+        updatedResume.atsScore =Number(aiResult.atsScore) || 0;
+        updatedResume.aiSuggestions =Array.isArray(aiResult.suggestions)? aiResult.suggestions: [];
         await updatedResume.save();
       }
     }
@@ -386,16 +394,11 @@ const uploadResume = async (req, res) => {
 
     res.json({
       success: true,
-      message:
-        "Resume uploaded successfully",
-      fileName:
-        req.file.filename,
-      originalName:
-        req.file.originalname,
-      size:
-        req.file.size,
-      path:
-        filePath
+      message:"Resume uploaded successfully",
+      fileName:req.file.filename,
+      originalName:req.file.originalname,
+      size:req.file.size,
+      path: filePath
     });
 
   } catch (err) {
@@ -508,7 +511,6 @@ const addComment = async (req, res) => {
     }
 
     const resume =await Resume.findById(id);
-
     if (!resume) {
       return res.status(404).json({
         success: false,
@@ -517,13 +519,10 @@ const addComment = async (req, res) => {
       });
     }
 
-    const comment =
-      await Comment.create({
+    const comment =await Comment.create({
         resume: id,
-        name:
-          name?.trim() || "Anonymous",
-        text:
-          text.trim()
+        name:name?.trim() || "Anonymous",
+        text:text.trim()
       });
 
     res.status(201).json({

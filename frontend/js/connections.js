@@ -4,11 +4,9 @@ let socket = null;
 let currentUser = null;
 async function apiGet(url) {
 
-  const token =
-    localStorage.getItem("accessToken");
+  const token =localStorage.getItem("accessToken");
 
-  const res = await fetch(
-    `/api${url}`,
+  const res = await fetch(`/api${url}`,
     {
       headers: {
         Authorization:
@@ -31,16 +29,11 @@ async function apiGet(url) {
   return await res.json();
 }
 
-async function apiPost(
-  url,
-  body = {}
-) {
+async function apiPost(url,body = {}) {
 
-  const token =
-    localStorage.getItem("accessToken");
+  const token =localStorage.getItem("accessToken");
 
-  const res = await fetch(
-    `/api${url}`,
+  const res = await fetch(`/api${url}`,
     {
       method: "POST",
 
@@ -48,8 +41,7 @@ async function apiPost(
         "Content-Type":
           "application/json",
 
-        Authorization:
-          `Bearer ${token}`
+        Authorization:`Bearer ${token}`
       },
 
       body: JSON.stringify(body)
@@ -63,12 +55,13 @@ async function apiPost(
 
   if (!res.ok) {
 
-    const err =
-      await res.json();
+    const err = await res.json().catch(() => ({}));
 
-    throw new Error(
-      err.message || "Request failed"
-    );
+throw new Error(
+  err.message || `HTTP ${res.status}`
+);
+
+    
   }
 
   return await res.json();
@@ -76,6 +69,8 @@ async function apiPost(
 
 
 function redirectToLogin() {
+  socket?.disconnect();
+  socket = null;
   localStorage.removeItem("accessToken");
   localStorage.removeItem("user");
   window.location.replace("/auth/login.html");
@@ -100,8 +95,15 @@ async function requireAuth() {
     }
 
     const user = await res.json();
-    localStorage.setItem("user", JSON.stringify(user));
-    return user;
+
+if (!user?._id) {
+  redirectToLogin();
+  return null;
+}
+
+localStorage.setItem("user",JSON.stringify(user));
+
+return user;
 
   } catch (err) {
     console.error("❌ Auth error:", err.message);
@@ -109,8 +111,6 @@ async function requireAuth() {
     return null;
   }
 }
-
-
 
 document.addEventListener("DOMContentLoaded", async () => {
   const user = await requireAuth();
@@ -130,9 +130,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   ]);
 });
 
-
 function setupSocket() {
-  if (socket) return;
+
+  if (socket?.connected) return;
+
+  if (socket) {
+    socket.disconnect();
+    socket = null;
+  }
 
   socket = io("http://localhost:5000", {
     auth: {
@@ -150,9 +155,18 @@ function setupSocket() {
     loadSuggestions();
   });
 
-  socket.on("disconnect", () => {
-    updateStatus("offline");
-  });
+  socket.on("disconnect", reason => {
+  updateStatus("offline");
+  console.log("Disconnected:", reason);
+});
+
+  socket.on("reconnect", () => {
+  updateStatus("online");
+
+  loadRequests();
+  loadConnections();
+  loadSuggestions();
+});
 
   socket.on("connect_error", (err) => {
     updateStatus("offline");
@@ -160,18 +174,29 @@ function setupSocket() {
   });
 
   socket.on("connectionRequest", (data) => {
-    if (document.querySelector(`[data-id="${data._id}"]`)) return;
+    if (
+      document.querySelector(
+        `#requestsList [data-id="${data._id}"]`
+      )
+    ) return;
+
     addRequestToUI(data);
   });
 
   socket.on("connectionAccepted", (data) => {
-    document.querySelector(`[data-id="${data._id}"]`)?.remove();
+    document.querySelector(
+      `#requestsList [data-id="${data._id}"]`
+    )?.remove();
+
     updatePendingEmpty();
     loadConnections();
   });
 
   socket.on("connectionRejected", (data) => {
-    document.querySelector(`[data-id="${data._id}"]`)?.remove();
+    document.querySelector(
+      `#requestsList [data-id="${data._id}"]`
+    )?.remove();
+
     updatePendingEmpty();
     loadRequests();
   });
@@ -220,7 +245,7 @@ async function loadRequests() {
       return;
     }
 
-    empty.style.display = "none";
+    if (empty) {empty.style.display = "none";}
 
     requests.forEach(req => {
       container.appendChild(createRequestCard(req));
@@ -279,21 +304,20 @@ div.addEventListener("click",() => {
   }
 );
 
-      div.dataset.search =
-        `${u.name || ""} ${u.headline || ""}`.toLowerCase();
+      div.dataset.search = `${u.name || ""} ${u.headline || ""}`.toLowerCase();
 
       div.innerHTML = `
-        <img
-          class="avatar"
-          src="${u.avatar || "/images/default-avatar.png"}"
-          alt="${u.name}"
-        >
+  <img
+    class="avatar"
+    src="${u.avatar || "/images/default-avatar.png"}"
+    alt="${u.name || "User"}"
+  >
 
-        <div>
-          <h4>${u.name || "Unknown User"}</h4>
-          <p>${u.headline || ""}</p>
-        </div>
-      `;
+  <div class="connection-info">
+    <h4>${u.name || "Unknown User"}</h4>
+    <p>${u.headline || ""}</p>
+  </div>
+`;
 
       const avatar =div.querySelector(".avatar");
 
@@ -334,10 +358,11 @@ async function loadSuggestions() {
 
     const raw =await apiGet("/connections/people-you-may-know") || [];
 
+    const seenIds = new Set();
     const users = Array.isArray(raw)
       ? raw.filter(
           u =>
-            u._id !== currentUser?._id
+            u._id !== currentUser?._id && !seenIds.has(u._id) && (seenIds.add(u._id), true)
         )
       : [];
 
@@ -494,16 +519,21 @@ async function accept(id) {
   const card = document.querySelector(`[data-id="${id}"]`);
   if (!card) return;
 
-  card.querySelectorAll("button").forEach(b => b.disabled = true);
-  card.remove();
-  updatePendingEmpty();
+  const buttons = card.querySelectorAll("button");
+  buttons.forEach(btn => btn.disabled = true);
 
   try {
     await apiPost(`/connections/accept/${id}`);
-    loadConnections();
+
+    card.remove();
+    updatePendingEmpty();
+
+    await loadConnections();
+
   } catch (err) {
     console.error(err);
-    loadRequests();
+
+    buttons.forEach(btn => btn.disabled = false);
   }
 }
 
@@ -511,14 +541,19 @@ async function reject(id) {
   const card = document.querySelector(`[data-id="${id}"]`);
   if (!card) return;
 
-  card.remove();
-  updatePendingEmpty();
+  const buttons = card.querySelectorAll("button");
+  buttons.forEach(btn => btn.disabled = true);
 
   try {
     await apiPost(`/connections/reject/${id}`);
+
+    card.remove();
+    updatePendingEmpty();
+
   } catch (err) {
     console.error(err);
-    loadRequests();
+
+    buttons.forEach(btn => btn.disabled = false);
   }
 }
 
@@ -528,6 +563,7 @@ async function sendRequest(userId) {
     loadSuggestions();
   } catch (err) {
     console.error(err);
+    throw err;
   }
 }
 
@@ -545,7 +581,7 @@ window.addEventListener("beforeunload", () => {
 
 function filterConnections() {
   const value =document.getElementById("connectionSearch")?.value.trim().toLowerCase() || "";
-  const cards =document.querySelectorAll(".connection-card");
+  const cards =document.querySelectorAll("#acceptedList .connection-card");
 
   let visible = 0;
 

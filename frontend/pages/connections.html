@@ -9,10 +9,11 @@
 <body>
 <header class="navbar">
   <div class="nav-left"><h2>Connections</h2></div>
-  <nav class="nav-right" aria-label="Page Navigation"></nav>
-    <a href="feed.html" class="back-btn">← Back to Feed</a>
-    <div id="socketStatus" class="status offline" role="status" aria-live="polite">● Connecting...</div>
-  </div>
+
+  <nav class="nav-right" aria-label="Page Navigation">
+    <a href="feed.html" class="back-btn"> ← Back to Feed</a>
+    <div id="socketStatus"class="status offline"role="status"aria-live="polite">● Connecting...</div>
+  </nav>
 </header>
 
 <main class="container">
@@ -37,11 +38,15 @@
 </section>
 
   <section class="card">
-    <h3>People You May Know</h3>
-    <div id="suggestions"></div>
-    <div id="suggestionsEmpty" class="empty-state" style="display:none;"> No suggestions available.
-    </div>
-  </section>
+  <h3>People You May Know</h3>
+
+  <div id="suggestions"></div>
+
+  <div id="suggestionsEmpty" class="empty-state" style="display:none;">
+    <p>No suggestions available</p>
+    <small>Check back later for new connections</small>
+  </div>
+</section>
 </main>
 
 <script src="/js/config.js" defer></script>

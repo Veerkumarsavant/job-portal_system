@@ -2,33 +2,34 @@
 
 :root{
 
- --primary:#2563eb;
- --primary-light:#3b82f6;
- --primary-dark:#1d4ed8;
+ --primary:#6366f1;
+ --primary-light:#818cf8;
+ --primary-dark:#4f46e5;
+ --accent:#ec4899;
 
- --success:#16a34a;
- --danger:#dc2626;
+ --success:#10b981;
+ --danger:#ef4444;
  --warning:#f59e0b;
 
- --bg:#f4f7fb;
- --card:#ffffff;
+ --bg:#090d16;
+ --card:rgba(17, 24, 39, 0.45);
 
- --text:#111827;
- --muted:#6b7280;
+ --text:#f8fafc;
+ --muted:#94a3b8;
 
- --border:#e5e7eb;
+ --border:rgba(255, 255, 255, 0.08);
 
  --shadow-sm:
-  0 2px 8px rgba(0,0,0,.04);
+  0 2px 8px rgba(0,0,0,.15);
 
  --shadow-md:
-  0 8px 24px rgba(0,0,0,.08);
+  0 8px 24px rgba(0,0,0,.25);
 
  --shadow-lg:
-  0 20px 40px rgba(0,0,0,.12);
+  0 20px 40px rgba(99, 102, 241, 0.15);
 
  --glass:
-  rgba(255,255,255,.72);
+  rgba(11, 15, 26, 0.55);
 
  --blur:blur(14px);
 
@@ -798,25 +799,33 @@ textarea:focus{
 
 /* ================= DARK MODE ================= */
 
-body.dark{
+body.dark, body.dark-mode{
 
  background:
   linear-gradient(
    135deg,
-   #0f172a,
-   #111827
+   #090d16,
+   #05070c
   );
 
  color:#f9fafb;
 }
 
 body.dark .card,
+body.dark.dark-mode .card,
 body.dark .post-card,
+body.dark.dark-mode .post-card,
 body.dark .navbar,
-body.dark .modal-content{
+body.dark.dark-mode .navbar,
+body.dark .modal-content,
+body.dark.dark-mode .modal-content,
+body.dark-mode .card,
+body.dark-mode .post-card,
+body.dark-mode .navbar,
+body.dark-mode .modal-content{
 
  background:
-  rgba(31,41,55,.75);
+  rgba(17,24,39,.6);
 
  border:
   1px solid rgba(255,255,255,.06);
@@ -825,10 +834,14 @@ body.dark .modal-content{
 }
 
 body.dark input,
-body.dark textarea{
+body.dark.dark-mode input,
+body.dark textarea,
+body.dark.dark-mode textarea,
+body.dark-mode input,
+body.dark-mode textarea{
 
  background:
-  rgba(17,24,39,.65);
+  rgba(17,24,39,.8);
 
  border:
   1px solid rgba(255,255,255,.08);
@@ -1292,7 +1305,8 @@ body.dark textarea{
 
 /* ================= DARK MODE ================= */
 
-body.dark .editable-card{
+body.dark .editable-card,
+body.dark-mode .editable-card{
 
  background:
   linear-gradient(
@@ -1306,8 +1320,11 @@ body.dark .editable-card{
 }
 
 body.dark .editable-card input,
+body.dark-mode .editable-card input,
 body.dark .editable-card textarea,
-body.dark .form-inline input{
+body.dark-mode .editable-card textarea,
+body.dark .form-inline input,
+body.dark-mode .form-inline input{
 
  background:
   rgba(17,24,39,.82);
@@ -1318,16 +1335,18 @@ body.dark .form-inline input{
  color:white;
 }
 
-body.dark .skill-chip{
+body.dark .skill-chip,
+body.dark-mode .skill-chip{
 
  background:
-  rgba(37,99,235,.12);
+  rgba(99, 102, 241, 0.12);
 
  border:
   1px solid rgba(255,255,255,.05);
 }
 
-body.dark .skill-chip input{
+body.dark .skill-chip input,
+body.dark-mode .skill-chip input{
  color:#93c5fd;
 }
 

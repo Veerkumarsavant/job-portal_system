@@ -93,6 +93,12 @@ const sendRequest = async (req, res) => {
 
 const acceptRequest = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid connection ID"
+      });
+    }
+
     const userId = req.user._id;
 
     const connection = await Connection.findOneAndUpdate(
@@ -101,8 +107,12 @@ const acceptRequest = async (req, res) => {
         receiver: userId,
         status: "pending"
       },
-      { $set: { status: "accepted" } },
-      { new: true }
+      {
+        $set: { status: "accepted" }
+      },
+      {
+        new: true
+      }
     );
 
     if (!connection) {
@@ -113,52 +123,68 @@ const acceptRequest = async (req, res) => {
 
     await Promise.all([
       User.findByIdAndUpdate(connection.sender, {
-        $addToSet: { connections: connection.receiver }
+        $addToSet: {
+          connections: connection.receiver
+        }
       }),
       User.findByIdAndUpdate(connection.receiver, {
-        $addToSet: { connections: connection.sender }
+        $addToSet: {
+          connections: connection.sender
+        }
       })
     ]);
 
-
-    const sender = await User.findById(connection.sender).lean();
-    const receiver = await User.findById(connection.receiver).lean();
-
-    console.log("✅ Sender connections:", sender.connections);
-    console.log("✅ Receiver connections:", receiver.connections);
-
     const io = req.app.get("io");
 
-if (io) {
-  const payload = {
-    _id: connection._id
-  };
+    if (io) {
+      const payload = {
+        _id: connection._id
+      };
 
-  io.to(connection.sender.toString())
-    .emit("connectionAccepted", payload);
+      io.to(connection.sender.toString())
+        .emit("connectionAccepted", payload);
 
-  io.to(connection.receiver.toString())
-    .emit("connectionAccepted", payload);
-}
+      io.to(connection.receiver.toString())
+        .emit("connectionAccepted", payload);
+    }
 
-    await createNotification({
-      io: io || null,
-      recipient: connection.sender,
-      sender: userId,
-      type: "connection_accepted",
-      message: `${req.user.name} accepted your connection request`
+    try {
+      await createNotification({
+        io,
+        recipient: connection.sender,
+        sender: userId,
+        type: "connection_accepted",
+        message: `${req.user.name} accepted your connection request`
+      });
+    } catch (err) {
+      console.error(
+        "Notification error:",
+        err
+      );
+    }
+
+    return res.json({
+      message: "Connection accepted"
     });
-
-    res.json({ message: "Connection accepted" });
 
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: "Accept request failed" });
+
+    return res.status(500).json({
+      message: "Accept request failed"
+    });
   }
 };
 
 const rejectRequest = async (req, res) => {
   try {
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid connection ID"
+      });
+    }
+
     const userId = req.user._id;
 
     const connection = await Connection.findOneAndDelete({
@@ -173,25 +199,30 @@ const rejectRequest = async (req, res) => {
       });
     }
 
-   const io = req.app.get("io");
+    const io = req.app.get("io");
 
-if (io) {
-  const payload = {
-    _id: connection._id
-  };
+    if (io) {
+      const payload = {
+        _id: connection._id
+      };
 
-  io.to(connection.sender.toString())
-    .emit("connectionRejected", payload);
+      io.to(connection.sender.toString())
+        .emit("connectionRejected", payload);
 
-  io.to(connection.receiver.toString())
-    .emit("connectionRejected", payload);
-}
+      io.to(connection.receiver.toString())
+        .emit("connectionRejected", payload);
+    }
 
-    res.json({ message: "Request rejected" });
+    return res.json({
+      message: "Request rejected"
+    });
 
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: "Reject request failed" });
+
+    return res.status(500).json({
+      message: "Reject request failed"
+    });
   }
 };
 
@@ -203,10 +234,10 @@ const getRequests = async (req, res) => {
     .lean();
 
     const validRequests = requests.filter(req => req.sender);
-    res.json(validRequests);
+    return res.json(validRequests);
   } catch (err) {
     console.error("Get requests error:", err);
-    res.status(500).json({message: "Failed to load requests"});
+    return res.status(500).json({message: "Failed to load requests"});
 
   }
 };
@@ -244,16 +275,21 @@ const getPeopleYouMayKnow = async (req, res) => {
       id => new mongoose.Types.ObjectId(id)
     );
 
+    const userConnections =
+  (currentUser.connections || []).map(
+    id => new mongoose.Types.ObjectId(id)
+  );
+
     const suggestions = await User.aggregate([
       { $match: { _id: { $nin: excludedObjectIds } } },
       {
         $addFields: {
           mutualConnections: {
-            $setIntersection: [
-              "$connections",
-              currentUser.connections || []
-            ]
-          }
+      $setIntersection: [
+        { $ifNull: ["$connections", []] },
+        userConnections || []
+      ]
+    }
         }
       },
       { $addFields: { mutualCount: { $size: "$mutualConnections" } } },
@@ -266,19 +302,25 @@ const getPeopleYouMayKnow = async (req, res) => {
           mutualCount: 1
         }
       },
-      { $limit: 10 }
+      { $limit: 10 },
+      { $group: { _id: "$_id", name: { $first: "$name" }, avatar: { $first: "$avatar" }, headline: { $first: "$headline" }, mutualCount: { $first: "$mutualCount" } } }
     ]);
 
-    res.json(suggestions);
+    return res.json(suggestions || []);
 
   } catch (err) {
     console.error("Suggestion error:", err);
-    res.status(500).json({ message: "Suggestion error" });
+    return res.status(500).json({ message: "Suggestion error" });
   }
 };
 
 const getMutualConnections = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+  return res.status(400).json({
+    message: "Invalid user ID"
+  });
+}
     const targetId = req.params.id;
     const userId = req.user._id;
 
@@ -292,10 +334,13 @@ const getMutualConnections = async (req, res) => {
     }
 
     const currentSet = new Set(
-      currentUser.connections.map(id => id.toString())
-    );
+  (currentUser.connections || [])
+    .map(id => id.toString())
+);
 
-    const mutualIds = targetUser.connections.filter(id =>
+const mutualIds =
+  (targetUser.connections || [])
+    .filter(id =>
       currentSet.has(id.toString())
     );
 
@@ -303,12 +348,14 @@ const getMutualConnections = async (req, res) => {
       _id: { $in: mutualIds }
     }).select("name avatar headline");
 
-    res.json(mutualUsers);
+    return res.json(mutualUsers);
 
   } catch (err) {
-    console.error("Mutual connection error:", err);
-    res.status(500).json({ message: "Mutual connection error" });
-  }
+  console.error("Mutual connection error:",err);
+  return res.status(500).json({
+    message: "Mutual connection error"
+  });
+}
 };
 
 

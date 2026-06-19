@@ -99,16 +99,6 @@ if (res.status !== 204 && isJSON) {
   return data;
 }
 
-function apiGet(url) {
-  return api(url);
-}
-
-function apiPost(url, body) {
-  return api(url, {
-    method: "POST",
-    body: body instanceof FormData ? body : JSON.stringify(body)
-  });
-}
 
 function apiPut(url, body) {
   return api(url, {

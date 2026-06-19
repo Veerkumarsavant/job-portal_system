@@ -7,11 +7,13 @@ const path = require("path");
 function extractHashtags(text) {
   return text?.match(/#\w+/g)?.map(tag => tag.toLowerCase()) || [];
 }
+
 const createPost = async (req, res) => {
   try {
-
-    const content = req.body.content || "";
-    const image = req.file ? `/uploads/posts/${req.file.filename}` : "";
+    const content = req.body.content?.trim() || "";
+    const image = req.file
+      ? `/uploads/posts/${req.file.filename}`
+      : "";
 
     if (!content && !image) {
       return res.status(400).json({
@@ -28,93 +30,89 @@ const createPost = async (req, res) => {
       hashtags
     });
 
-    // example (advanced feature)
-/*followers.forEach(followerId => {
-  notify(req, {
-    recipient: followerId,
-    sender: req.user.id,
-    type: "post",
-    message: "posted something new",
-    link: `/posts/${post._id}`
-  });
-});*/
+    const populatedPost = await post.populate([
+      { path: "author", select: "name avatar headline" },
+      { path: "comments.user", select: "name avatar" }
+    ]);
 
-    const populatedPost = await Post.findById(post._id)
-      .populate("author", "name avatar headline")
-      .populate("comments.user", "name avatar");
-
-
-    if (redisClient) {
-      try {
-        await redisClient.zAdd("feed:global", [
-          { score: Date.now(), value: post._id.toString() }
-        ]);
-
-        await redisClient.set(
-          `post:${post._id}`,
-          JSON.stringify(populatedPost)
-        );
-      } catch {
-        console.log("Redis skipped");
+    try {
+      if (redisClient) {
+        await redisClient.incr("feed:version");
       }
+    } catch (err) {
+      console.log("Redis version increment skipped");
     }
 
     const io = req.app.get("io");
-    if (io) io.emit("newPost", populatedPost);
+
+    if (io) {
+      io.emit("newPost", populatedPost);
+    }
 
     res.status(201).json(populatedPost);
 
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: "Post creation failed" });
+
+    res.status(500).json({
+      message: "Post creation failed"
+    });
   }
 };
 
-
 const getFeed = async (req, res) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = 10;
-    const skip = (page - 1) * limit;
+    const page =
+      parseInt(req.query.page) || 1;
 
-    let posts = await Post.find()
+    const limit = 10;
+
+    const skip =
+      (page - 1) * limit;
+
+    const posts = await Post.find()
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
       .populate("author", "name avatar headline")
       .populate("comments.user", "name avatar");
 
-    posts = posts.map(post => {
-      if (post.image) {
-        if (post.image.startsWith("/uploads/") && !post.image.includes("/posts/")) {
-          post.image = post.image.replace("/uploads/", "/uploads/posts/");
-        }
-      }
-      return post;
-    });
-
     res.json(posts);
 
   } catch (err) {
-    res.status(500).json({ message: "Failed to load feed" });
+    console.error(err);
+
+    res.status(500).json({
+      message: "Failed to load feed"
+    });
   }
 };
 
-
+/* =========================
+   LIKE / UNLIKE
+========================= */
 const likePost = async (req, res) => {
   try {
 
-    const post = await Post.findById(req.params.id);
+    const post =
+      await Post.findById(req.params.id);
 
     if (!post) {
-      return res.status(404).json({ message: "Post not found" });
+      return res.status(404).json({
+        message: "Post not found"
+      });
     }
 
     const userId = req.user.id;
 
+    const alreadyLiked =
+      post.likes.some(
+        id => id.toString() === userId
+      );
+
     let isLiked = false;
 
-    if (post.likes.includes(userId)) {
+    if (alreadyLiked) {
       post.likes.pull(userId);
     } else {
       post.likes.push(userId);
@@ -123,7 +121,10 @@ const likePost = async (req, res) => {
 
     await post.save();
 
-    if (isLiked && post.author.toString() !== userId) {
+    if (
+      isLiked &&
+      post.author.toString() !== userId
+    ) {
       await notify(req, {
         recipient: post.author,
         sender: userId,
@@ -133,35 +134,59 @@ const likePost = async (req, res) => {
       });
     }
 
-    const updatedPost = await Post.findById(post._id)
-      .populate("author", "name avatar headline")
-      .populate("comments.user", "name avatar");
+    try {
+      if (redisClient) {
+        await redisClient.incr("feed:version");
+      }
+    } catch {}
 
+    const updatedPost = await post.populate([
+      { path: "author", select: "name avatar headline" },
+      { path: "comments.user", select: "name avatar" }
+    ]);
 
     const io = req.app.get("io");
-    if (io) io.emit("postReactionUpdate", updatedPost);
+
+    if (io) {
+      io.emit(
+        "postReactionUpdate",
+        updatedPost
+      );
+    }
 
     res.json(updatedPost);
 
   } catch (err) {
-    res.status(500).json({ message: "Like failed" });
+    console.error(err);
+
+    res.status(500).json({
+      message: "Like failed"
+    });
   }
 };
 
-
+/* =========================
+   COMMENT
+========================= */
 const addComment = async (req, res) => {
   try {
 
-    const { text } = req.body;
+    const text =
+      req.body.text?.trim();
 
     if (!text) {
-      return res.status(400).json({ message: "Comment cannot be empty" });
+      return res.status(400).json({
+        message: "Comment cannot be empty"
+      });
     }
 
-    const post = await Post.findById(req.params.id);
+    const post =
+      await Post.findById(req.params.id);
 
     if (!post) {
-      return res.status(404).json({ message: "Post not found" });
+      return res.status(404).json({
+        message: "Post not found"
+      });
     }
 
     post.comments.push({
@@ -171,7 +196,9 @@ const addComment = async (req, res) => {
 
     await post.save();
 
-    if (post.author.toString() !== req.user.id) {
+    if (
+      post.author.toString() !== req.user.id
+    ) {
       await notify(req, {
         recipient: post.author,
         sender: req.user.id,
@@ -181,144 +208,286 @@ const addComment = async (req, res) => {
       });
     }
 
-    const updatedPost = await Post.findById(post._id)
-      .populate("author", "name avatar headline")
-      .populate("comments.user", "name avatar");
+    try {
+      if (redisClient) {
+        await redisClient.incr("feed:version");
+      }
+    } catch {}
 
+    const updatedPost = await post.populate([
+      { path: "author", select: "name avatar headline" },
+      { path: "comments.user", select: "name avatar" }
+    ]);
 
     const io = req.app.get("io");
-    if (io) io.emit("newComment", updatedPost);
+
+    if (io) {
+      io.emit("newComment", updatedPost);
+    }
 
     res.json(updatedPost);
 
   } catch (err) {
-    res.status(500).json({ message: "Comment failed" });
+    console.error(err);
+
+    res.status(500).json({
+      message: "Comment failed"
+    });
   }
 };
 
+/* =========================
+   UPDATE POST
+========================= */
+const updatePost = async (req, res) => {
+  try {
 
+    const post =
+      await Post.findById(req.params.id);
 
+    if (!post) {
+      return res.status(404).json({
+        message: "Post not found"
+      });
+    }
+
+    if (
+      post.author.toString() !== req.user.id
+    ) {
+      return res.status(403).json({
+        message: "Unauthorized"
+      });
+    }
+
+    const content =
+      req.body.content?.trim();
+
+    if (content) {
+      post.content = content;
+      post.hashtags =
+        extractHashtags(content);
+    }
+
+    if (req.file) {
+      post.image =
+        `/uploads/posts/${req.file.filename}`;
+    }
+
+    await post.save();
+
+    try {
+      if (redisClient) {
+        await redisClient.incr("feed:version");
+      }
+    } catch {}
+
+    const updatedPost = await post.populate([
+      { path: "author", select: "name avatar headline" },
+      { path: "comments.user", select: "name avatar" }
+    ]);
+
+    const io = req.app.get("io");
+
+    if (io) {
+      io.emit("postUpdated", updatedPost);
+    }
+
+    res.json(updatedPost);
+
+  } catch (err) {
+    console.error(err);
+
+    res.status(500).json({
+      message: "Update failed"
+    });
+  }
+};
+
+/* =========================
+   DELETE POST
+========================= */
 const deletePost = async (req, res) => {
   try {
 
-    const post = await Post.findById(req.params.id);
+    const post =
+      await Post.findById(req.params.id);
 
     if (!post) {
-      return res.status(404).json({ message: "Post not found" });
+      return res.status(404).json({
+        message: "Post not found"
+      });
     }
 
-    if (post.author.toString() !== req.user.id) {
-      return res.status(403).json({ message: "Unauthorized" });
+    if (
+      post.author.toString() !== req.user.id
+    ) {
+      return res.status(403).json({
+        message: "Unauthorized"
+      });
+    }
+
+    if (post.image) {
+
+      const imagePath =
+        path.join(
+          process.cwd(),
+          post.image.replace(/^\//, "")
+        );
+
+      if (
+        fs.existsSync(imagePath)
+      ) {
+        fs.unlinkSync(imagePath);
+      }
     }
 
     await post.deleteOne();
 
-    res.json({ message: "Post deleted" });
+    try {
+      if (redisClient) {
+        await redisClient.incr("feed:version");
+      }
+    } catch { }
+
+    const io = req.app.get("io");
+
+    if (io) {
+      io.emit(
+        "postDeleted",
+        post._id.toString()
+      );
+    }
+
+    res.json({
+      message: "Post deleted"
+    });
 
   } catch (err) {
-    res.status(500).json({ message: "Delete failed" });
+    console.error(err);
+
+    res.status(500).json({
+      message: "Delete failed"
+    });
   }
 };
 
-
+/* =========================
+   USER POSTS
+========================= */
 const getUserPosts = async (req, res) => {
   try {
 
-    const posts = await Post.find({ author: req.params.id })
-      .sort({ createdAt: -1 })
-      .populate("author", "name avatar headline");
+    const posts =
+      await Post.find({
+        author: req.params.id
+      })
+        .sort({ createdAt: -1 })
+        .populate(
+          "author",
+          "name avatar headline"
+        );
 
     res.json(posts);
 
   } catch (err) {
-    res.status(500).json({ message: "Failed to load user posts" });
+    res.status(500).json({
+      message: "Failed to load user posts"
+    });
   }
 };
 
+/* =========================
+   MY POSTS
+========================= */
 const getMyPosts = async (req, res) => {
   try {
 
-    const posts = await Post.find({ author: req.user.id })
-      .sort({ createdAt: -1 })
-      .populate("author", "name avatar headline");
+    const posts =
+      await Post.find({
+        author: req.user.id
+      })
+        .sort({ createdAt: -1 })
+        .populate(
+          "author",
+          "name avatar headline"
+        );
 
     res.json(posts);
 
   } catch (err) {
-    res.status(500).json({ message: "Failed to load posts" });
+    res.status(500).json({
+      message: "Failed to load posts"
+    });
   }
 };
 
-
-const updatePost = async (req, res) => {
-  try {
-
-    const post = await Post.findById(req.params.id);
-
-    if (!post) {
-      return res.status(404).json({ message: "Post not found" });
-    }
-
-    if (post.author.toString() !== req.user.id) {
-      return res.status(403).json({ message: "Unauthorized" });
-    }
-
-    post.content = req.body.content || post.content;
-
-    await post.save();
-
-    res.json(post);
-
-  } catch (err) {
-    res.status(500).json({ message: "Update failed" });
-  }
-};
-
-
+/* =========================
+   TRENDING POSTS
+========================= */
 const getTrendingPosts = async (req, res) => {
   try {
 
-    const posts = await Post.aggregate([
-      {
-        $addFields: {
-          likeCount: { $size: "$likes" }
+    const posts =
+      await Post.aggregate([
+        {
+          $addFields: {
+            likeCount: {
+              $size: "$likes"
+            }
+          }
+        },
+        {
+          $sort: {
+            likeCount: -1
+          }
+        },
+        {
+          $limit: 10
         }
-      },
-      { $sort: { likeCount: -1 } },
-      { $limit: 10 }
-    ]);
+      ]);
 
     res.json(posts);
 
   } catch (err) {
-    res.status(500).json({ message: "Trending failed" });
+    res.status(500).json({
+      message: "Trending failed"
+    });
   }
 };
 
-
+/* =========================
+   PERSONALIZED FEED
+========================= */
 const getPersonalizedFeed = async (req, res) => {
   try {
 
-    const posts = await Post.find()
-      .sort({ createdAt: -1 });
+    const posts =
+      await Post.find()
+        .sort({
+          createdAt: -1
+        })
+        .limit(20)
+        .populate("author", "name avatar headline")
+        .populate("comments.user", "name avatar");
 
     res.json(posts);
 
   } catch (err) {
-    res.status(500).json({ message: "Feed failed" });
+    res.status(500).json({
+      message: "Feed failed"
+    });
   }
 };
-
 
 module.exports = {
   createPost,
   getFeed,
   likePost,
   addComment,
+  updatePost,
   deletePost,
   getUserPosts,
   getMyPosts,
-  updatePost,
   getTrendingPosts,
   getPersonalizedFeed
 };
