@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProConnect | Professional Career Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/index.css">
+</head>
+<body>
+
+<div class="bg">
+  <div class="blob blob1"></div>
+  <div class="blob blob2"></div>
+  <div class="blob blob3"></div>
+</div>
+
+<header class="navbar">
+  <div class="logo">ProConnect</div>
+  <div class="nav-links">
+    <a href="./auth/login.html">Login</a>
+    <a href="./auth/register.html">Register</a>
+  </div>
+</header>
+<section class="hero">
+  <div class="hero-content">
+    <h1>Build <span class="typing"></span></h1>
+    <p> AI-powered recruitment platform for job seekers, recruiters, and professional networking.
+    </p>
+    <div class="hero-buttons">
+      <a href="./auth/register.html" class="btn primary-btn">Get Started</a>
+      <a href="./auth/login.html" class="btn secondary-btn">Login</a>
+    </div>
+  </div>
+</section>
+<section class="features">
+
+  <div class="section-title">
+    <h2>Platform Features</h2>
+    <p>Everything you need to grow professionally</p>
+  </div>
+
+  <div class="feature-grid">
+
+    <div class="card">
+      <div class="card-icon">🚀</div>
+      <h3>AI Resume Builder</h3>
+      <p>Create modern professional resumes with intelligent suggestions.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-icon">💼</div><h3>Job Management</h3>
+      <p> Apply, track, and manage job applications easily.</p>
+    </div>
+
+    <div class="card"><div class="card-icon">📊</div><h3>Analytics Dashboard</h3>
+      <p>Visualize recruitment performance using interactive charts.</p>
+    </div>
+    <div class="card"><div class="card-icon">💬</div><h3>Real-Time Messaging</h3>
+      <p> Connect instantly using live notifications and messaging.</p>
+    </div>
+  </div>
+</section>
+<section class="stats">
+  <div class="stats-grid">
+    <div class="stat-card"><h2>10K+</h2><p>Active Users</p></div>
+    <div class="stat-card"><h2>5K+</h2><p>Job Applications</p></div>
+    <div class="stat-card"><h2>1K+</h2><p>Recruiters</p></div>
+    <div class="stat-card"><h2>99%</h2><p>User Satisfaction</p> </div>
+  </div>
+</section>
+<footer>© 2026 ProConnect • Professional Career Platform</footer>
+<script>
+
+const words = [
+  "Smart Careers 🚀",
+  "Professional Networks 💼",
+  "Your Future 🌟"
+];
+
+let i = 0;
+let j = 0;
+let current = "";
+let deleting = false;
+
+function typeEffect(){
+
+  const typing = document.querySelector(".typing");
+
+  if(!deleting && j <= words[i].length){
+    current = words[i].substring(0,j++);
+  }
+
+  if(deleting && j >= 0){
+    current = words[i].substring(0,j--);
+  }
+
+  typing.textContent = current;
+
+  if(j === words[i].length){
+    deleting = true;
+    setTimeout(typeEffect,1000);
+    return;
+  }
+
+  if(j === 0){
+    deleting = false;
+    i++;
+
+    if(i === words.length){
+      i = 0;
+    }
+  }
+  setTimeout(typeEffect,deleting ? 50 : 100);
+}
+typeEffect();
+const cards = document.querySelectorAll(".card");
+function revealCards(){
+  const trigger = window.innerHeight * 0.85;
+  cards.forEach(card => {
+    const top = card.getBoundingClientRect().top;
+    if(top < trigger){
+      card.classList.add("show");
+    }
+  });
+}
+
+window.addEventListener("scroll", revealCards);
+revealCards();
+</script>
+</body>
+</html>

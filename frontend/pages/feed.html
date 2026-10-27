@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Feed | ProConnect</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/css/feed.css">
+</head>
+<body>
+
+<header class="navbar">
+  <h2>ProConnect</h2>
+
+  <nav>
+    <a href="/user/profile.html">Profile</a>
+    <a href="/pages/jobs.html">Jobs</a>
+    <a href="/user/messages.html">Messages</a>
+    <a href="/pages/notifications.html">
+      🔔 <span id="notificationBadge">0</span>
+    </a>
+  </nav>
+
+  <button id="navbarLogoutBtn">Logout</button>
+</header>
+
+<div id="notificationContainer"></div>
+
+<main class="feed-container">
+
+  <aside class="left-sidebar">
+    <div class="profile-card">
+      <img
+        id="profileAvatar"
+        src="/images/default-avatar.png"
+        alt="Profile Picture"
+        class="profile-avatar"
+      >
+
+      <h3 id="profileName">User</h3>
+      <p id="profileHeadline">No headline added</p>
+
+      <div class="profile-actions">
+        <button onclick="location.href='/user/profile.html'">
+          View Profile
+        </button>
+
+        <button id="profileLogoutBtn">
+          Logout
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <section class="feed">
+
+    <div class="create-post">
+      <textarea
+        id="postContent"
+        placeholder="Share something..."
+      ></textarea>
+
+      <input
+        type="file"
+        id="postImage"
+        accept="image/*"
+      >
+
+      <div id="imagePreview"></div>
+
+      <button id="publishPost">
+        Post
+      </button>
+    </div>
+
+    <div id="feedPosts"></div>
+
+    <div id="emptyFeed" class="hidden">
+      No posts yet 🚀
+    </div>
+
+  </section>
+
+</main>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/js/feed.js"></script>
+
+</body>
+</html>
