@@ -17,7 +17,11 @@
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "crypto": "^1.0.1",
+<<<<<<< HEAD
     "dotenv": "^17.4.2",
+=======
+    "dotenv": "^17.3.1",
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
     "express": "^4.22.1",
     "express-rate-limit": "^8.3.2",
     "express-session": "^1.19.0",
@@ -29,7 +33,11 @@
     "morgan": "^1.10.1",
     "multer": "^2.1.1",
     "node-fetch": "^3.3.2",
+<<<<<<< HEAD
     "nodemailer": "^10.2.1",
+=======
+    "nodemailer": "^8.0.5",
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
     "openai": "^6.25.0",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
@@ -38,7 +46,11 @@
     "qrcode": "^1.5.4",
     "redis": "^5.11.0",
     "resend": "^6.12.0",
+<<<<<<< HEAD
     "sharp": "^0.35.5",
+=======
+    "sharp": "^0.34.5",
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
     "socket.io": "^4.8.3",
     "speakeasy": "^2.0.0",
     "twilio": "^5.13.1"

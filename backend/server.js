@@ -3,7 +3,10 @@ const http = require("http");
 const mongoose = require("mongoose");
 const express = require("express");
 const morgan = require("morgan");
+<<<<<<< HEAD
 const cors = require("cors");
+=======
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 const path = require("path");
 const helmet = require("helmet");
 const compression = require("compression");
@@ -28,6 +31,7 @@ const interviewRoutes = require("./routes/interviewRoutes");
 const analyticsRoutes = require("./routes/analyticsRoutes");
 const app = express();
 
+<<<<<<< HEAD
 // Configure CORS before API routes
 app.use(cors({
   origin: [
@@ -47,6 +51,18 @@ app.use((req, res, next) => {
 });
 
 
+=======
+app.use((req, res, next) => {
+
+  res.setHeader(
+    "Cache-Control",
+    "no-store"
+  );
+
+  next();
+});
+
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(compression());
 app.use(express.json({ limit: "10mb" }));

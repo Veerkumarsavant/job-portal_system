@@ -1,4 +1,8 @@
 const jwt = require("jsonwebtoken");
+<<<<<<< HEAD
+=======
+
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 const generateAccessToken = (userId) => {
   return jwt.sign(
     { id: userId },

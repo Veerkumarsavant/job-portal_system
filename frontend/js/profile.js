@@ -76,7 +76,14 @@ const params = new URLSearchParams(
   window.location.search
 );
 
+<<<<<<< HEAD
 let viewOnly =params.get("viewOnly") === "true";
+=======
+const viewOnly =
+  params.get("viewOnly") === "true";
+
+
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
 let toastContainer =document.querySelector(".toast-container");
 if(!toastContainer){
@@ -283,11 +290,21 @@ async function loadProfile(profileId) {
     renderSkills(user.skills || []);
 
     // IMPORTANT
+<<<<<<< HEAD
     viewOnly =Boolean(isOtherProfile) || params.get("viewOnly") === "true";
 
 if (viewOnly) {
   disableProfileEditing();
 }
+=======
+    if (isOtherProfile) {
+      viewOnly = true;
+      disableProfileEditing();
+    } else {
+      viewOnly = false;
+    }
+
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
   } catch (err) {
     console.error(
       "Profile load error:",
@@ -298,7 +315,10 @@ if (viewOnly) {
 
 
 window.openEdit = () => {
+<<<<<<< HEAD
   if (viewOnly) return;
+=======
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
   $("editModal").style.display = "flex";
 
   ["name","headline","location","email","phone","address","about"]
@@ -1001,6 +1021,7 @@ if (profileUpload) {profileUpload.addEventListener("change",async function () {
   );
 }
 
+<<<<<<< HEAD
 async function loadSuggestedUsers() {
   const container = document.getElementById("suggestedUsers");
   if (!container) return;
@@ -1089,6 +1110,26 @@ async function loadSuggestedUsers() {
     console.error("Load suggestions error:", error);
     container.textContent = "Unable to load suggestions.";
   }
+=======
+async function loadSuggestedUsers(){
+ const users =await apiGet("/users/suggestions");
+ const container =$("suggestedUsers");
+ if(!users || !container) return;
+ container.innerHTML = "";
+ const fragment =document.createDocumentFragment();
+ users.forEach(u => {
+  const div =document.createElement("div");
+  div.className ="suggestion-item";
+  const name =document.createElement("p");
+  name.textContent =u.name || "User";
+  const btn =document.createElement("button");
+  btn.textContent ="Follow";
+  btn.addEventListener("click",() => followUser(u._id));
+  div.append(name, btn);
+  fragment.appendChild(div);
+ });
+ container.appendChild(fragment);
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 }
 
 window.followUser = async (id) => {
@@ -1238,6 +1279,7 @@ function disableProfileEditing() {
       el.style.display = "none";
     }
   });
+<<<<<<< HEAD
 }
 
 function renderPeopleSuggestions(people) {
@@ -1295,4 +1337,6 @@ function renderPeopleSuggestions(people) {
         card.append(img, info, actions);
         container.appendChild(card);
     });
+=======
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 }

@@ -34,4 +34,8 @@ async function notify(req, {
   }
 }
 
+<<<<<<< HEAD
 module.exports = notify;
+=======
+module.exports = notify; // ✅ IMPORTANT
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2

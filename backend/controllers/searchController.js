@@ -1,9 +1,19 @@
 const User = require("../models/User");
 const Post = require("../models/Post");
 const Job = require("../models/Job");
+<<<<<<< HEAD
 const globalSearch = async (req, res) => {
   try {
     const q = req.query.q?.trim();
+=======
+
+const globalSearch = async (req, res) => {
+
+  try {
+
+    const q = req.query.q?.trim();
+
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
     if (!q) {
       return res.json({
         users: [],
@@ -50,7 +60,12 @@ const globalSearch = async (req, res) => {
     ]);
 
 
+<<<<<<< HEAD
     const scoreText = (text = "", q) =>text.toLowerCase().includes(q.toLowerCase()) ? 1 : 0;
+=======
+    const scoreText = (text = "", q) =>
+      text.toLowerCase().includes(q.toLowerCase()) ? 1 : 0;
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
     const scoredUsers = users.map(u => ({
       ...u,
@@ -59,7 +74,15 @@ const globalSearch = async (req, res) => {
         scoreText(u.headline, q) * 2
     }));
 
+<<<<<<< HEAD
     const scoredPosts = posts.map(p => ({...p,score: scoreText(p.content, q) * 2}));
+=======
+    const scoredPosts = posts.map(p => ({
+      ...p,
+      score: scoreText(p.content, q) * 2
+    }));
+
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
     const scoredJobs = jobs.map(j => ({
       ...j,
       score:
@@ -78,11 +101,23 @@ const globalSearch = async (req, res) => {
     });
 
   } catch (err) {
+<<<<<<< HEAD
     console.error("Search error:", err);
     res.status(500).json({
       message: "Search failed"
     });
   }
+=======
+
+    console.error("Search error:", err);
+
+    res.status(500).json({
+      message: "Search failed"
+    });
+
+  }
+
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 };
 
 module.exports = {

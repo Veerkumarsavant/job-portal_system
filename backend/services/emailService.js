@@ -1,4 +1,5 @@
 const { Resend } = require("resend");
+<<<<<<< HEAD
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 exports.sendEmail = async ({ to, subject, html }) => {
@@ -39,6 +40,30 @@ exports.sendEmail = async ({ to, subject, html }) => {
 
 
 
+=======
+
+const resend = new Resend(process.env.RESEND_API_KEY);
+
+
+exports.sendEmail = async ({ to, subject, html }) => {
+  try {
+    const res = await resend.emails.send({
+      from: process.env.EMAIL_FROM || "ProConnect <onboarding@resend.dev>",
+      to,
+      subject,
+      html
+    });
+
+    console.log("📧 Email sent:", res?.id || to);
+
+  } catch (err) {
+    console.error("❌ Email error:", err.message);
+    throw err; // important: don't silently fail
+  }
+};
+
+
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 exports.sendVerificationEmail = async (user) => {
 
   const link =`${process.env.CLIENT_URL}/auth/verify.html?token=${encodeURIComponent(user.verificationToken)}`;

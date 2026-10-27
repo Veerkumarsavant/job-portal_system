@@ -13,8 +13,11 @@ function clearAuth() {
 }
 
 //const API_BASE = window.API || "http://localhost:5000/api";
+<<<<<<< HEAD
 //const API_BASE = window.API || `${window.location.origin}/api`;
 const API_BASE_URL = window.API || `${window.location.origin}/api`;
+=======
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 let refreshPromise = null;
 
 async function api(url, options = {}) {
@@ -35,13 +38,21 @@ async function api(url, options = {}) {
     credentials: "include"
   };
 
+<<<<<<< HEAD
   let res = await fetch(`${API_BASE_URL}${url}`, config);
+=======
+  let res = await fetch(`${API_BASE}${url}`, config);
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
 
 if (res.status === 401) {
   try {
     if (!refreshPromise) {
+<<<<<<< HEAD
       refreshPromise = fetch(`${API_BASE_URL}/auth/refresh`, {
+=======
+      refreshPromise = fetch(`${API_BASE}/auth/refresh`, {
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
         method: "POST",
         credentials: "include"
       })
@@ -67,7 +78,11 @@ if (res.status === 401) {
   Authorization: `Bearer ${newToken}`
 };
 
+<<<<<<< HEAD
     res = await fetch(`${API_BASE_URL}${url}`, config);
+=======
+    res = await fetch(`${API_BASE}${url}`, config);
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
     if (res.status === 401) {
       clearAuth();
@@ -115,6 +130,7 @@ function apiDelete(url) {
   });
 }
 
+<<<<<<< HEAD
 
 function apiGet(url) {
   return api(url, {
@@ -139,6 +155,8 @@ function apiPost(url, body) {
 
 
 
+=======
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 window.getToken = getToken;
 window.setToken = setToken;
 window.clearAuth = clearAuth;

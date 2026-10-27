@@ -60,12 +60,17 @@ const getSmartFeed = async (req, res) => {
       posts: paginated
     };
     try {
+<<<<<<< HEAD
   if (redisClient?.isReady) {
     await redisClient.setEx(cacheKey, 60, JSON.stringify(response));
   }
 } catch (err) {
   console.warn("Redis write skipped:", err.message);
 }
+=======
+      await redisClient.setEx(cacheKey, 60, JSON.stringify(response));
+    } catch {}
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
     res.json(response);
   } catch (err) {
     console.error("Smart feed error:", err);
@@ -122,6 +127,33 @@ const getFeed = async (req, res) => {
   }
 };
 
+<<<<<<< HEAD
+=======
+/*
+const User = require("../models/User");
+const { calculateAIScore } = require("../utils/aiScore");
+
+exports.getFeed = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+
+    const posts = await Post.find()
+      .populate("author")
+      .sort({ createdAt: -1 });
+
+    const rankedPosts = posts
+      .map(post => ({
+        post,
+        aiScore: calculateAIScore(user, post)
+      }))
+      .sort((a, b) => b.aiScore - a.aiScore);
+
+    res.json(rankedPosts);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};*/
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 const getTrending = async (req, res) => {
   try {
 

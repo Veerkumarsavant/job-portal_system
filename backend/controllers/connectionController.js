@@ -245,13 +245,17 @@ const getRequests = async (req, res) => {
 const getPeopleYouMayKnow = async (req, res) => {
   try {
     const userId = req.user._id;
+<<<<<<< HEAD
     const userIdString = userId.toString();
+=======
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
     const currentUser = await User.findById(userId)
       .select("connections")
       .lean();
 
     if (!currentUser) {
+<<<<<<< HEAD
       return res.status(404).json({
         message: "User not found"
       });
@@ -259,12 +263,19 @@ const getPeopleYouMayKnow = async (req, res) => {
 
     // Find pending requests involving the current user.
     const pendingRequests = await Connection.find({
+=======
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const pending = await Connection.find({
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
       participants: userId,
       status: "pending"
     })
       .select("sender receiver")
       .lean();
 
+<<<<<<< HEAD
     // Exclude self, existing connections, and pending requests.
     const excludedIds = new Set([
       userIdString,
@@ -280,10 +291,23 @@ const getPeopleYouMayKnow = async (req, res) => {
       );
     }
 
+=======
+    const excludedIds = new Set([
+      userId.toString(),
+      ...(currentUser.connections || []).map(id => id.toString()),
+      ...pending.map(c =>
+        c.sender.toString() === userId.toString()
+          ? c.receiver.toString()
+          : c.sender.toString()
+      )
+    ]);
+
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
     const excludedObjectIds = [...excludedIds].map(
       id => new mongoose.Types.ObjectId(id)
     );
 
+<<<<<<< HEAD
     const userConnections = (currentUser.connections || []).map(
       id => new mongoose.Types.ObjectId(id.toString())
     );
@@ -341,11 +365,35 @@ const getPeopleYouMayKnow = async (req, res) => {
       {
         $project: {
           _id: 1,
+=======
+    const userConnections =
+  (currentUser.connections || []).map(
+    id => new mongoose.Types.ObjectId(id)
+  );
+
+    const suggestions = await User.aggregate([
+      { $match: { _id: { $nin: excludedObjectIds } } },
+      {
+        $addFields: {
+          mutualConnections: {
+      $setIntersection: [
+        { $ifNull: ["$connections", []] },
+        userConnections || []
+      ]
+    }
+        }
+      },
+      { $addFields: { mutualCount: { $size: "$mutualConnections" } } },
+      { $sort: { mutualCount: -1, createdAt: -1 } },
+      {
+        $project: {
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
           name: 1,
           avatar: 1,
           headline: 1,
           mutualCount: 1
         }
+<<<<<<< HEAD
       }
     ]);
 
@@ -361,6 +409,21 @@ const getPeopleYouMayKnow = async (req, res) => {
 };
 
 
+=======
+      },
+      { $limit: 10 },
+      { $group: { _id: "$_id", name: { $first: "$name" }, avatar: { $first: "$avatar" }, headline: { $first: "$headline" }, mutualCount: { $first: "$mutualCount" } } }
+    ]);
+
+    return res.json(suggestions || []);
+
+  } catch (err) {
+    console.error("Suggestion error:", err);
+    return res.status(500).json({ message: "Suggestion error" });
+  }
+};
+
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 const getMutualConnections = async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {

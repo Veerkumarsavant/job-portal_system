@@ -97,6 +97,7 @@ const createResume = async (req, res) => {
       });
     }
 
+<<<<<<< HEAD
     const userId = req.user._id;
 
     // Find the user's existing resume.
@@ -159,6 +160,13 @@ const createResume = async (req, res) => {
     }
 
     // Generate AI analysis when the API key is configured.
+=======
+    const resume = await Resume.create({
+      ...req.body,
+      user: req.user._id
+    });
+
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
     if (process.env.OPENAI_API_KEY) {
       const aiResult = await generateAIAnalysis(resume);
 
@@ -173,18 +181,31 @@ const createResume = async (req, res) => {
       }
     }
 
+<<<<<<< HEAD
     return res.status(200).json({
       success: true,
       message: "Resume saved successfully",
+=======
+    res.status(201).json({
+      success: true,
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
       data: resume
     });
 
   } catch (err) {
+<<<<<<< HEAD
     console.error("Create/Update Resume Error:", err);
 
     return res.status(500).json({
       success: false,
       message: "Failed to save resume",
+=======
+    console.error("Create Resume Error:", err);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to create resume",
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
       error: err.message
     });
   }

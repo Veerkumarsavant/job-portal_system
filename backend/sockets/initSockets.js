@@ -68,6 +68,12 @@ function initSockets(io) {
 module.exports = initSockets;
 
 
+<<<<<<< HEAD
+=======
+
+const jwt = require("jsonwebtoken");
+
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 const notificationSocket = require("./notificationSocket");
 const chatSocket = require("./chatSocket");
 const presenceSocket = require("./presenceSocket");

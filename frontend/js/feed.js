@@ -2,7 +2,10 @@
 document.addEventListener("DOMContentLoaded", init);
 
 let socket = null;
+<<<<<<< HEAD
 let retryingSocket = false;
+=======
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
 async function init(){
   console.log("🔥 INIT STARTED");
@@ -122,6 +125,7 @@ function getImageUrl(
   return `/uploads/${path}`;
 }
 
+<<<<<<< HEAD
 async function loadUser() {
   const user = await apiGet("/auth/me");
 
@@ -143,12 +147,25 @@ async function loadUser() {
       user.headline || "No headline added";
   }
 
+=======
+async function loadUser(){
+  const user = await apiGet("/auth/me");
+ // if(!user) return redirectToLogin();
+
+  document.getElementById("profileName").innerText = user.name || "User";
+  document.getElementById("profileHeadline").innerText = user.headline || "No headline added";
+
+  const avatar = document.getElementById("profileAvatar");
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
   if (avatar && user.avatar) {
     avatar.src = getImageUrl(user.avatar);
   }
 }
 
+<<<<<<< HEAD
 
+=======
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 function showNotification(msg) {
   const container = document.getElementById("notificationContainer");
   if (!container) return;
@@ -172,6 +189,7 @@ function updateNotificationBadge(count) {
   if (badge) badge.innerText = count;
 }
 
+<<<<<<< HEAD
 function initLogout() {
   const logoutButtons = document.querySelectorAll(
     'button, a'
@@ -204,6 +222,17 @@ function initLogout() {
 
 
 
+=======
+
+
+function initLogout(){
+  document.getElementById("logoutBtn").onclick = () => {
+    localStorage.removeItem("accessToken");
+    window.location.replace("/auth/login.html");
+  };
+}
+
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 function connectSocket() {
   const token = localStorage.getItem("accessToken");
 

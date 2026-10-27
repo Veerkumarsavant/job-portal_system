@@ -344,6 +344,7 @@ avatar.onerror = function () {
   }
 }
 
+<<<<<<< HEAD
 let suggestionsLoading = false;
 let suggestionsReloadPending = false;
 
@@ -477,6 +478,102 @@ async function loadSuggestions() {
             loadSuggestions();
         }
     }
+=======
+
+async function loadSuggestions() {
+
+  const container =document.getElementById("suggestions");
+  const empty =document.getElementById("suggestionsEmpty");
+
+  if (!container) return;
+
+  container.replaceChildren();
+
+  try {
+
+    const raw =await apiGet("/connections/people-you-may-know") || [];
+
+    const seenIds = new Set();
+    const users = Array.isArray(raw)
+      ? raw.filter(
+          u =>
+            u._id !== currentUser?._id && !seenIds.has(u._id) && (seenIds.add(u._id), true)
+        )
+      : [];
+
+    if (!users.length) {
+
+      if (empty) {
+        empty.style.display = "block";
+      }
+
+      return;
+    }
+
+    if (empty) {
+      empty.style.display = "none";
+    }
+
+    users.forEach(user => {
+      const card = document.createElement("div");
+      card.className ="connection-card";
+
+      card.addEventListener("click",() => {
+          window.location.href =`/user/profile.html?id=${user._id}`;
+        }
+      );
+
+
+
+      const img =document.createElement("img");
+      img.className = "avatar";
+      img.src =user.avatar ||"/images/default-avatar.png";
+      img.alt = user.name || "User";
+      img.onerror = function () {
+        this.onerror = null;
+        this.src ="/images/default-avatar.png";
+      };
+
+
+      const info = document.createElement("div");
+      const name = document.createElement("h4");
+      name.textContent = user.name || "User";
+      const headline =document.createElement("p");
+      headline.textContent =user.headline || "";
+      const mutual =document.createElement("small");
+      mutual.textContent =`${user.mutualCount || 0} mutual connections`;
+      info.append(name,headline,mutual);
+      const btn =document.createElement("button");
+      btn.className ="connect-btn";
+      btn.textContent ="Connect";
+
+      btn.addEventListener("click",async (e) => {
+          e.stopPropagation();
+          btn.disabled = true;
+          btn.textContent ="Sending...";
+          try {
+            await sendRequest(
+              user._id
+            );
+
+            btn.textContent ="Sent";
+
+          } catch (err) {
+            console.error(err);
+            btn.disabled = false;
+            btn.textContent ="Connect";
+          }
+        }
+      );
+
+      card.append(img,info,btn);
+      container.appendChild(card);
+    });
+
+  } catch (err) {
+    console.error("Suggestions error:",err);
+  }
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 }
 
 function createRequestCard(req) {

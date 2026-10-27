@@ -771,6 +771,7 @@ body.dark .preview-card p {
     padding: 5px 12px !important;
     border-radius: 20px !important;
   }
+<<<<<<< HEAD
 }
 
 /* ==========================================================
@@ -1731,3 +1732,6 @@ body.dark .resume-preview {
     display: none !important;
   }
 }
+=======
+}
+>>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
