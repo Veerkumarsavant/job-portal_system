@@ -1,22 +1,15 @@
 //const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
-<<<<<<< HEAD
 const { sendOTPEmail,
   sendPasswordResetEmail
 } = require("../services/emailService");
-=======
-const {
-  sendPasswordResetEmail,
-  sendVerificationEmail
-} = require("../utils/emailService");
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
+
 const generateResetToken = require("../utils/generateResetToken");
 const { generateAccessToken } = require("../utils/generateToken");
 const { verify2FA } = require("../utils/2fa");
 
 const register = async (req, res) => {
-<<<<<<< HEAD
 try {
 const { name, email, password, role } = req.body;
 
@@ -27,7 +20,6 @@ const { name, email, password, role } = req.body;
         });
     }
 
-    // Validate password complexity
     const strongPassword =
         password.length >= 8 &&
         /[A-Z]/.test(password) &&
@@ -100,59 +92,7 @@ const verifyEmailOTP = async (req, res) => {
   try {
     const { email, otp } = req.body;
     const normalizedEmail = email?.trim().toLowerCase();
-=======
-  try {
-    const { name, email, password, role } = req.body;
-    if (
-  password.length < 8 ||
-  !/[A-Z]/.test(password) ||
-  !/[a-z]/.test(password) ||
-  !/[0-9]/.test(password) ||
-  !/[!@#$%^&*()_\-+=\[\]{};:'",.<>/?\\|`]/.test(password)
-) {
-  return res.status(400).json({
-    message:
-      "Password must be at least 8 characters and contain uppercase, lowercase, number and special character"
-  });
-}
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const existing = await User.findOne({ email });
-    if (existing && existing.isVerified) {
-      return res.status(400).json({ message: "Email already exists" });
-    }
-    if (existing && !existing.isVerified) {
-      await sendVerificationEmail({
-        email,
-        emailOTP: otp
-      });
-      existing.emailOTP = otp;
-      existing.otpExpires = Date.now() + 10 * 60 * 1000;
-      await existing.save();
-      return res.json({ message: "OTP resent" });
-    }
-    await sendVerificationEmail({
-      email,
-      emailOTP: otp
-    });
-    await User.create({
-      name,
-      email,
-      password,
-      role: role || "user",
-      emailOTP: otp,
-      otpExpires: Date.now() + 10 * 60 * 1000,
-      isVerified: false
-    });
-    res.json({ message: "User registered successfully" });
-  } catch (err) {
-    console.error("❌ Register error:", err.message);
-    res.status(500).json({ message: "Failed to register user" });
-  }
-};
-const verifyEmailOTP = async (req, res) => {
-  try {
-    const { email, otp } = req.body;
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
+
     const user = await User.findOne({
       email,
       emailOTP: otp,
@@ -173,12 +113,8 @@ const verifyEmailOTP = async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
-<<<<<<< HEAD
         role: user.role,
         isEmailVerified: user.isVerified
-=======
-        role: user.role
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
       }
     });
   } catch (err) {
@@ -189,12 +125,8 @@ const verifyEmailOTP = async (req, res) => {
 const resendOTP = async (req, res) => {
   try {
     const { email } = req.body;
-<<<<<<< HEAD
     const normalizedEmail = email?.trim().toLowerCase();
     const user = await User.findOne({ email: normalizedEmail });
-=======
-    const user = await User.findOne({ email });
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
@@ -204,14 +136,7 @@ const resendOTP = async (req, res) => {
       });
     }
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
-<<<<<<< HEAD
     await sendOTPEmail(email, otp);
-=======
-    await sendVerificationEmail({
-      email,
-      emailOTP: otp
-    });
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
     user.emailOTP = otp;
     user.otpExpires = Date.now() + 10 * 60 * 1000;
     await user.save();
@@ -255,12 +180,8 @@ const login = async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
-<<<<<<< HEAD
         role: user.role,
         isEmailVerified: user.isVerified
-=======
-        role: user.role
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
       }
     });
   } catch (err) {
@@ -333,7 +254,6 @@ const resetPassword = async (req, res) => {
 }
 
     const decoded = jwt.verify(
-<<<<<<< HEAD
   token,
   process.env.JWT_SECRET
 );
@@ -343,11 +263,7 @@ if (decoded.purpose !== "password-reset") {
     message: "Invalid password reset token"
   });
 }
-=======
-      token,
-      process.env.JWT_SECRET
-    );
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
+
 
     const user = await User.findById(decoded.id);
 

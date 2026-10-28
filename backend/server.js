@@ -28,7 +28,6 @@ const interviewRoutes = require("./routes/interviewRoutes");
 const analyticsRoutes = require("./routes/analyticsRoutes");
 const app = express();
 
-// Configure CORS before API routes
 app.use(cors({
   origin: [
     "http://localhost:5500",
@@ -55,6 +54,7 @@ app.use((req, res, next) => {
 
   next();
 });
+
 
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(compression());

@@ -10,7 +10,6 @@
 
   try {
     const data = await authFetch("/auth/me");
-<<<<<<< HEAD
     if (!data) return;
     const user = data.user || data;
     if (!user) return;
@@ -18,22 +17,7 @@
     const role = (user.role || "").toLowerCase();
     console.log("✅ Auto-login redirect");
     console.log("AUTO LOGIN ROLE:", role);
-=======
 
-    if (!data) return;
-
-    const user = data.user || data;
-
-    if (!user) return;
-
-    localStorage.setItem("user", JSON.stringify(user));
-
-    const role = (user.role || "").toLowerCase();
-
-    console.log("✅ Auto-login redirect");
-    console.log("AUTO LOGIN ROLE:", role);
-
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
     if (role === "admin") {
       window.location.replace("/admin/dashboard.html");
     } else if (role === "recruiter") {
@@ -56,44 +40,23 @@ function googleLogin(){
 const form = document.getElementById("loginForm");
 const emailInput = document.getElementById("email");
 const passwordInput = document.getElementById("password");
-<<<<<<< HEAD
 const errorMsg = document.getElementById("errorMsg");
 const btn = document.getElementById("loginBtn");
 const btnText = document.getElementById("btnText");
 const spinner = document.getElementById("spinner");
 const successOverlay = document.getElementById("successOverlay");
 
-=======
 
-const errorMsg = document.getElementById("errorMsg");
-
-const btn = document.getElementById("loginBtn");
-const btnText = document.getElementById("btnText");
-const spinner = document.getElementById("spinner");
-
-const successOverlay = document.getElementById("successOverlay");
-
-
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 document.getElementById("togglePassword")?.addEventListener("click", () => {
   passwordInput.type =
     passwordInput.type === "password" ? "text" : "password";
 });
 
-<<<<<<< HEAD
-=======
-
-
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
 
   const email = emailInput.value.trim();
   const password = passwordInput.value.trim();
-<<<<<<< HEAD
-=======
-
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
   errorMsg.innerText = "";
 
   if (!email || !password) {
@@ -118,7 +81,6 @@ form.addEventListener("submit", async (e) => {
     const data = await res.json();
 
     if (!res.ok) {
-<<<<<<< HEAD
     const message = data.message || "Login failed.";
 
     if (
@@ -161,17 +123,7 @@ if (!data.accessToken || !data.user) {
 
 localStorage.setItem("accessToken", data.accessToken);
 localStorage.setItem("user", JSON.stringify(data.user));
-=======
-      throw new Error(data.message || "Login failed");
-    }
 
-  
-
-    localStorage.setItem("accessToken", data.accessToken);
-    localStorage.setItem("user", JSON.stringify(data.user));
-
-   
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
     document.querySelector(".auth-wrapper")?.classList.add("hidden");
     successOverlay?.classList.remove("hidden");
@@ -179,14 +131,8 @@ localStorage.setItem("user", JSON.stringify(data.user));
   
 
     setTimeout(() => {
-<<<<<<< HEAD
+
   const role = (data.user?.role || "user").toString().toLowerCase().trim();
-=======
-  const role = (data.user?.role || "user")
-    .toString()
-    .toLowerCase()
-    .trim();
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
   console.log("FINAL ROLE:", role);
 

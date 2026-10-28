@@ -2,11 +2,7 @@ const Interview = require("../models/Interview");
 const User = require("../models/User");
 const Job = require("../models/Job");
 const Notification = require("../models/Notification");
-<<<<<<< HEAD
 const { sendInterviewEmail } = require("../services/emailService");
-=======
-const { sendInterviewEmail } = require("../utils/emailService");
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 const mongoose = require("mongoose");
 
 const createInterview = async (req, res) => {

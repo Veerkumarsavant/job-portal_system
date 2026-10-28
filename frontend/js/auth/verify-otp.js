@@ -12,7 +12,7 @@ const params = new URLSearchParams(window.location.search);
 const email = params.get("email");
 
 if (!email) {
-<<<<<<< HEAD
+
     alert("Email missing");
     window.location.href = "/auth/register.html";
 } else if (inputs.length === 0) {
@@ -23,16 +23,7 @@ if (!email) {
     inputs[0].focus();
 }
 
-=======
-  alert("Email missing");
-  window.location.href = "/auth/register.html";
-}
 
-/* ================= AUTO FOCUS ================= */
-
-inputs[0].focus();
-
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 inputs.forEach((input, index) => {
 
   input.addEventListener("input", (e) => {
@@ -118,7 +109,6 @@ verifyBtn.addEventListener("click", async () => {
 
 
 let timeLeft = 30;
-<<<<<<< HEAD
 let timer;
 
 function startResendTimer() {
@@ -152,40 +142,11 @@ try {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email })
-=======
 
-const timer = setInterval(() => {
-
-  timeLeft--;
-
-  timerEl.innerText = `Resend in ${timeLeft}s`;
-
-  if (timeLeft <= 0) {
-    clearInterval(timer);
-    resendBtn.disabled = false;
-    timerEl.innerText = "You can resend OTP";
-  }
-
-}, 1000);
-
-
-resendBtn.addEventListener("click", async () => {
-
-  resendBtn.disabled = true;
-  timerEl.innerText = "Sending...";
-
-  try {
-
-    const res = await fetch(`${API}/auth/resend-otp`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email })
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
     });
 
     const data = await res.json();
 
-<<<<<<< HEAD
     if (!res.ok) {
         throw new Error(data.message || "Failed to resend OTP");
     }
@@ -203,31 +164,11 @@ resendBtn.addEventListener("click", async () => {
     timerEl.innerText = "You can try resending OTP";
 }
 
-=======
-    if (!res.ok) throw new Error(data.message);
 
-    msg.className = "success";
-    msg.innerText = "New OTP sent";
-
-    /* RESET TIMER */
-    timeLeft = 30;
-
-  } catch (err) {
-
-    msg.className = "error";
-    msg.innerText = err.message;
-
-  }
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
 });
 
 
-
-<<<<<<< HEAD
-=======
-
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 /*================================================*/
 
 

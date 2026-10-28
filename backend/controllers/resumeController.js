@@ -94,12 +94,9 @@ const createResume = async (req, res) => {
     }
 
     const userId = req.user._id;
-
-    // Find the user's existing resume.
     let resume = await Resume.findOne({ user: userId });
 
     if (resume) {
-      // Update the existing resume instead of creating another.
       const allowedFields = [
         "name",
         "title",
@@ -158,6 +155,7 @@ const createResume = async (req, res) => {
       user: req.user._id
     });
 
+
     if (process.env.OPENAI_API_KEY) {
       const aiResult = await generateAIAnalysis(resume);
 
@@ -177,6 +175,7 @@ const createResume = async (req, res) => {
       message: "Resume saved successfully",
     res.status(201).json({
       success: true,
+
       data: resume
     })
 
@@ -191,6 +190,7 @@ const createResume = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to create resume",
+
       error: err.message
     });
   }

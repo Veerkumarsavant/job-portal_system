@@ -22,38 +22,18 @@ document.addEventListener("DOMContentLoaded", () => {
       loadUsers();
     });
 
-<<<<<<< HEAD
+
   document.getElementById("selectAll").addEventListener("change", toggleSelectAll);
-
   document.getElementById("bulkDeleteBtn").addEventListener("click", bulkDelete);
-=======
-  document.getElementById("selectAll")
-    .addEventListener("change", toggleSelectAll);
-
-  document.getElementById("bulkDeleteBtn")
-    .addEventListener("click", bulkDelete);
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
-
-  document.getElementById("prevPage")
-    .addEventListener("click", () => changePage(-1));
-
-  document.getElementById("nextPage")
-    .addEventListener("click", () => changePage(1));
+  document.getElementById("prevPage").addEventListener("click", () => changePage(-1));
+  document.getElementById("nextPage").addEventListener("click", () => changePage(1));
 });
 
-<<<<<<< HEAD
-=======
-/* ================= LOAD USERS ================= */
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
 async function loadUsers() {
   try {
     const search = document.getElementById("searchInput").value;
     const role = document.getElementById("roleFilter").value;
-<<<<<<< HEAD
-=======
-
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
     const query = new URLSearchParams({
       page: currentPage,
       limit,
@@ -61,7 +41,6 @@ async function loadUsers() {
       role
     });
 
-<<<<<<< HEAD
     const res = await api(`/admin/users?${query}`, {method: "GET"});
 
     renderUsers(res.users || []);
@@ -70,23 +49,7 @@ async function loadUsers() {
   
 }
 catch{}
-=======
-    const res = await api(`/admin/users?${query}`);
 
-    renderUsers(res.users || []);
-    updatePagination(res.total || 0);
-
-    // reset select all checkbox
-    document.getElementById("selectAll").checked = false;
-
-  } catch (err) {
-    console.error(err);
-    alert("Failed to load users");
-  }
-}
-
-/* ================= RENDER USERS ================= */
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
 function renderUsers(users) {
   const tbody = document.getElementById("userList");
@@ -140,21 +103,14 @@ function renderUsers(users) {
   });
 }
 
-<<<<<<< HEAD
-=======
-/* ================= SELECTION ================= */
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
+
 
 function toggleSelection(id, checked) {
   if (checked) selectedUsers.add(id);
   else selectedUsers.delete(id);
 
-<<<<<<< HEAD
   document.getElementById("bulkDeleteBtn").classList.toggle("hidden", selectedUsers.size === 0);
-=======
-  document.getElementById("bulkDeleteBtn")
-    .classList.toggle("hidden", selectedUsers.size === 0);
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
+
 }
 
 function toggleSelectAll(e) {
@@ -165,10 +121,6 @@ function toggleSelectAll(e) {
     });
 }
 
-<<<<<<< HEAD
-=======
-/* ================= BULK DELETE ================= */
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
 async function bulkDelete() {
   if (!confirm("Delete selected users?")) return;
@@ -177,18 +129,13 @@ async function bulkDelete() {
   try {
     isLoading = true;
 
-<<<<<<< HEAD
     await api("/admin/users/bulk-delete", {
   method: "POST",
   body: JSON.stringify({
     ids: [...selectedUsers]
   })
 });
-=======
-    await api("/admin/users/bulk-delete", "POST", {
-      ids: [...selectedUsers]
-    });
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
+
 
     selectedUsers.clear();
     loadUsers();
@@ -201,17 +148,13 @@ async function bulkDelete() {
   }
 }
 
-<<<<<<< HEAD
-=======
-/* ================= TOGGLE STATUS ================= */
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
 async function toggleUserStatus(user) {
   if (isLoading) return;
 
   try {
     isLoading = true;
-<<<<<<< HEAD
+
     const newStatus = user.status === "active" ? "suspended" : "active";
 
     await api(`/admin/users/${user._id}`, {
@@ -220,15 +163,7 @@ async function toggleUserStatus(user) {
     status: newStatus
   })
 });
-=======
 
-    const newStatus =
-      user.status === "active" ? "suspended" : "active";
-
-    await api(`/admin/users/${user._id}`, "PUT", {
-      status: newStatus
-    });
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
     loadUsers();
 
@@ -240,17 +175,9 @@ async function toggleUserStatus(user) {
   }
 }
 
-<<<<<<< HEAD
-
 function changePage(step) {
   selectedUsers.clear();
-=======
-/* ================= PAGINATION ================= */
 
-function changePage(step) {
-  selectedUsers.clear(); // FIX
-
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
   currentPage += step;
   if (currentPage < 1) currentPage = 1;
 
@@ -259,12 +186,7 @@ function changePage(step) {
 
 function updatePagination(total) {
   const totalPages = Math.max(1, Math.ceil(total / limit));
-<<<<<<< HEAD
   document.getElementById("pageInfo").innerText = `Page ${currentPage} of ${totalPages}`;
 }
-=======
 
-  document.getElementById("pageInfo")
-    .innerText = `Page ${currentPage} of ${totalPages}`;
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 }

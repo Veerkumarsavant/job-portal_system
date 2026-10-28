@@ -18,8 +18,4 @@ exports.generateRefreshToken = (user) => {
 
 };
 
-<<<<<<< HEAD
-=======
-
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 console.log("SIGN SECRET:", process.env.JWT_SECRET);

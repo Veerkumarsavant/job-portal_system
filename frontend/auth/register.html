@@ -2,27 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<<<<<<< HEAD
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Register | ProConnect</title>
 <link rel="stylesheet" href="../css/register.css">
 <style>
-=======
-<meta
- name="viewport"
- content="width=device-width, initial-scale=1.0"
->
 
-<title>Register | ProConnect</title>
-
-<link
- rel="stylesheet"
- href="/css/register.css"
->
-
-<style>
-
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 .strength-container{
  width:100%;
  height:8px;
@@ -134,7 +118,6 @@ button:disabled{
 <p id="strengthText">Password strength</p>
 <ul class="password-rules">
 <li id="rule-length">❌ At least 8 characters</li>
-<<<<<<< HEAD
 <li id="rule-upper"> ❌ Uppercase letter</li>
 <li id="rule-lower">❌ Lowercase letter</li>
 <li id="rule-number">❌ Number</li>
@@ -170,168 +153,29 @@ const registerBtn =document.getElementById("registerBtn");
 const errorMsg =document.getElementById("errorMsg");
 const togglePassword =document.getElementById("togglePassword");
 const passwordRules =document.querySelector(".password-rules");
-=======
 
-<li id="rule-upper"> ❌ Uppercase letter</li>
-
-<li id="rule-lower">
- ❌ Lowercase letter
-</li>
-
-<li id="rule-number">
- ❌ Number
-</li>
-
-<li id="rule-special">❌ Special character</li>
-
-</ul>
-
-</div>
-
-<div class="form-group">
-
-<label for="role">
- Account Type
-</label>
-
-<select id="role" required>
-
-<option value="user">
- Job Seeker
-</option>
-
-<option value="recruiter">
- Recruiter
-</option>
-
-</select>
-
-</div>
-
-<div
- id="errorMsg"
- class="error-msg"
-></div>
-
-<button
- id="registerBtn"
- disabled
->
- Register
-</button>
-
-<p class="auth-footer">
-
- Already have an account?
-
- <a href="/auth/login.html">
-  Login
- </a>
-
-</p>
-
-</div>
-
-</div>
-
-<script>
-
-const API =
- window.location.hostname === "localhost"
- ? "http://localhost:5000/api"
- : "/api";
-
-const form = document.querySelector(".auth-card");
-
-const nameInput =
- document.getElementById("name");
-
-const emailInput =
- document.getElementById("email");
-
-const passwordInput =
- document.getElementById("password");
-
-const roleInput =
- document.getElementById("role");
-
-const strengthBar =
- document.getElementById("strengthBar");
-
-const strengthText =
- document.getElementById("strengthText");
-
-const registerBtn =
- document.getElementById("registerBtn");
-
-const errorMsg =
- document.getElementById("errorMsg");
-
-const togglePassword =
- document.getElementById("togglePassword");
-
-const passwordRules =
- document.querySelector(".password-rules");
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
 let currentStrength = 0;
 
 const validations = {
-<<<<<<< HEAD
  length: password =>password.length >= 8,
  upper: password =>/[A-Z]/.test(password),
  lower: password =>/[a-z]/.test(password),
  number: password =>/[0-9]/.test(password),
  special: password =>/[!@#$%^&*()_\-+=\[\]{};:'",.<>/?\\|`]/.test(password)
-=======
 
- length: password =>
-  password.length >= 8,
-
- upper: password =>
-  /[A-Z]/.test(password),
-
- lower: password =>
-  /[a-z]/.test(password),
-
- number: password =>
-  /[0-9]/.test(password),
-
- special: password =>
-  /[!@#$%^&*()_\-+=\[\]{};:'",.<>/?\\|`]/.test(password)
-
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 };
 
 const rules = {
-
-<<<<<<< HEAD
  length:document.getElementById("rule-length"),
  upper: document.getElementById("rule-upper"),
  lower:document.getElementById("rule-lower"),
  number:document.getElementById("rule-number"),
  special:document.getElementById("rule-special")
-=======
- length:
-  document.getElementById("rule-length"),
-
- upper:
-  document.getElementById("rule-upper"),
-
- lower:
-  document.getElementById("rule-lower"),
-
- number:
-  document.getElementById("rule-number"),
-
- special:
-  document.getElementById("rule-special")
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
 };
 
 function updateRule(element, valid, text){
-<<<<<<< HEAD
  element.innerHTML =`${valid ? "✅" : "❌"} ${text}`;
 }
 
@@ -339,59 +183,25 @@ togglePassword.addEventListener("click", () => {
  const isPassword =passwordInput.type === "password";
  passwordInput.type =isPassword ? "text" : "password";
  togglePassword.innerText =isPassword ? "Hide" : "Show";
-=======
-
- element.innerHTML =
-  `${valid ? "✅" : "❌"} ${text}`;
-
-}
-
-togglePassword.addEventListener("click", () => {
-
- const isPassword =
-  passwordInput.type === "password";
-
- passwordInput.type =
-  isPassword ? "text" : "password";
-
- togglePassword.innerText =
-  isPassword ? "Hide" : "Show";
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
 });
 
 emailInput.addEventListener("input", () => {
-<<<<<<< HEAD
  emailInput.value =emailInput.value.replace(/\s/g, "");
-=======
 
- emailInput.value =
-  emailInput.value.replace(/\s/g, "");
-
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
  validateForm();
 
 });
 
 passwordInput.addEventListener("input", () => {
-
-<<<<<<< HEAD
  const password =passwordInput.value;
-=======
- const password =
-  passwordInput.value;
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
+
 
  let score = 0;
 
  Object.keys(validations).forEach(key => {
-
-<<<<<<< HEAD
   const valid = validations[key](password);
-=======
-  const valid =
-   validations[key](password);
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
+
 
   if(valid) score++;
 
@@ -411,17 +221,10 @@ passwordInput.addEventListener("input", () => {
 
  });
 
-<<<<<<< HEAD
  currentStrength =(score / 5) * 100;
 
  strengthBar.style.width =`${currentStrength}%`;
-=======
- currentStrength =
-  (score / 5) * 100;
 
- strengthBar.style.width =
-  `${currentStrength}%`;
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
  strengthBar.classList.remove(
   "weak",
@@ -432,45 +235,22 @@ passwordInput.addEventListener("input", () => {
  if(score <= 2){
 
   strengthBar.classList.add("weak");
-<<<<<<< HEAD
+
   strengthText.innerText ="Weak password";
   passwordRules.style.display ="block";
-=======
 
-  strengthText.innerText =
-   "Weak password";
-
-  passwordRules.style.display =
-   "block";
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
  }else if(score < 5){
 
   strengthBar.classList.add("medium");
-<<<<<<< HEAD
   strengthText.innerText =`Medium password (${currentStrength}%)`;
 
   passwordRules.style.display ="block";
-=======
-
-  strengthText.innerText =
-   `Medium password (${currentStrength}%)`;
-
-  passwordRules.style.display =
-   "block";
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 
  }else{
 
   strengthBar.classList.add("strong");
-
-<<<<<<< HEAD
   strengthText.innerText ="Strong password";
-=======
-  strengthText.innerText =
-   "Strong password";
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
-
   passwordRules.style.display =
    "none";
 
