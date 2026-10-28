@@ -10,7 +10,7 @@ const {
  deletePost,
  getAnalytics,
     updateUser
-} = require("../controllers/adminController");
+} = require("../controllers/admincontroller");
 router.get("/users",protect,authorize("admin"),getUsers);
 router.put("/users/:id", protect, authorize("admin"), updateUser);
 router.delete("/users/:id",protect,authorize("admin"),deleteUser);
