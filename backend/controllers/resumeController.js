@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 const Resume = require("../models/Resume");
-const Comment = require("../models/Comment");
+const Comment = require("../models/comment");
 const openai = require("../config/openai");
 
 const generateAIAnalysis = async (resume) => {
