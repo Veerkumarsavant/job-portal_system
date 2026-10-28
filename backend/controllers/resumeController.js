@@ -15,8 +15,7 @@ const generateAIAnalysis = async (resume) => {
 
     const response = await openai.responses.create({
       model: "gpt-4o-mini",
-      input: `
-Analyze this resume.
+      input: `Analyze this resume.
 
 Return ONLY valid JSON:
 
@@ -95,33 +94,9 @@ const createResume = async (req, res) => {
 
     const userId = req.user._id;
     let resume = await Resume.findOne({ user: userId });
+    const isNewResume = !resume;
 
     if (resume) {
-      const allowedFields = [
-        "name",
-        "title",
-        "email",
-        "phone",
-        "location",
-        "linkedin",
-        "github",
-        "summary",
-        "skills",
-        "experience",
-        "education",
-        "projects",
-        "certifications",
-        "isPublic"
-      ];
-
-      const updates = {};
-
-      allowedFields.forEach((field) => {
-        if (req.body[field] !== undefined) {
-          updates[field] = req.body[field];
-        }
-      });
-
       // Save the previous version before updating.
       resume.versions.push({
         name: resume.name,
@@ -141,21 +116,63 @@ const createResume = async (req, res) => {
         resume.versions.shift();
       }
 
-      Object.assign(resume, updates);
+      const allowedFields = [
+        "name",
+        "title",
+        "email",
+        "phone",
+        "location",
+        "linkedin",
+        "github",
+        "summary",
+        "skills",
+        "experience",
+        "education",
+        "projects",
+        "certifications",
+        "isPublic"
+      ];
+
+      allowedFields.forEach((field) => {
+        if (req.body[field] !== undefined) {
+          resume[field] = req.body[field];
+        }
+      });
+
       await resume.save();
     } else {
+      const allowedFields = [
+        "name",
+        "title",
+        "email",
+        "phone",
+        "location",
+        "linkedin",
+        "github",
+        "summary",
+        "skills",
+        "experience",
+        "education",
+        "projects",
+        "certifications",
+        "isPublic"
+      ];
+
+      const resumeData = {};
+
+      allowedFields.forEach((field) => {
+        if (req.body[field] !== undefined) {
+          resumeData[field] = req.body[field];
+        }
+      });
+
       resume = await Resume.create({
-        ...req.body,
+        ...resumeData,
         user: userId
       });
     }
 
-    const resume = await Resume.create({
-      ...req.body,
-      user: req.user._id
-    });
-
-
+    // Generate AI analysis when an API key is configured.
     if (process.env.OPENAI_API_KEY) {
       const aiResult = await generateAIAnalysis(resume);
 
@@ -170,14 +187,13 @@ const createResume = async (req, res) => {
       }
     }
 
-    return res.status(200).json({
+    return res.status(isNewResume ? 201 : 200).json({
       success: true,
-      message: "Resume saved successfully",
-    res.status(201).json({
-      success: true,
-
+      message: isNewResume
+        ? "Resume created successfully"
+        : "Resume updated successfully",
       data: resume
-    })
+    });
 
   } catch (err) {
     console.error("Create/Update Resume Error:", err);
@@ -185,16 +201,11 @@ const createResume = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to save resume",
-    console.error("Create Resume Error:", err);
-
-    res.status(500).json({
-      success: false,
-      message: "Failed to create resume",
-
       error: err.message
     });
   }
 };
+
 
 const getResume = async (req, res) => {
   try {
