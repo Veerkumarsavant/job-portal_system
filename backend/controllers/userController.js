@@ -1,6 +1,6 @@
 const User = require("../models/User");
 const Notification = require("../models/Notification");
-const ProfileView = require("../models/ProfileView");
+const ProfileView = require("../models/profileView");
 const notify = require("../utils/notify");
 
 const viewProfile = async (req, res) => {
