@@ -4,7 +4,6 @@ const User = require("../models/User");
 const Notification = require("../models/Notification");
 const ALLOWED_APPLICATION_STATUSES = ["applied","accepted","rejected","shortlisted"];
 
-
 const getRecruiterDashboard = async (req, res) => {
   res.json({success: true,message: "Recruiter dashboard working"});
 };
@@ -12,10 +11,7 @@ const getRecruiterDashboard = async (req, res) => {
 const getRecruiterStats = async (req, res) => {
   try {
     const recruiterId = req.user.id;
-    const recruiterJobs = await Job.find({createdBy: recruiterId})
-    .select("_id")
-    .lean();
-
+    const recruiterJobs = await Job.find({createdBy: recruiterId}).select("_id").lean();
     const jobs = recruiterJobs.length;
     const jobIds = recruiterJobs.map(job => job._id);
     const applicants =
@@ -41,10 +37,7 @@ const getRecruiterStats = async (req, res) => {
 
 const getRecruiterProfile = async (req, res) => {
   try {
-    const recruiter = await User.findById(req.user.id)
-    .select("-password")
-    .lean();
-
+    const recruiter = await User.findById(req.user.id).select("-password").lean();
     if (!recruiter) {
       return res.status(404).json({
         success: false,
@@ -60,14 +53,7 @@ const getRecruiterProfile = async (req, res) => {
 
 const updateRecruiterProfile = async (req,res) => {
   try {
-    const {
-      companyName,
-      industry,
-      location,
-      website,
-      about
-    } = req.body;
-
+    const {companyName,industry,location,website,about} = req.body;
     if (!companyName && !industry && !location && !website &&!about) {
       return res.status(400).json({
         success: false,
@@ -93,8 +79,7 @@ const updateRecruiterProfile = async (req,res) => {
     if (about !== undefined)
       updateData.about = about;
 
-    const recruiter =
-      await User.findByIdAndUpdate(
+    const recruiter =await User.findByIdAndUpdate(
         req.user.id,
         {
           $set: updateData
@@ -103,9 +88,7 @@ const updateRecruiterProfile = async (req,res) => {
           new: true,
           runValidators: true
         }
-      )
-      .select("-password")
-      .lean();
+      ).select("-password").lean();
 
     if (!recruiter) {
       return res.status(404).json({
@@ -177,28 +160,12 @@ const uploadLogo = async (req, res) => {
   }
 };
 
-const getRecruiterApplications =
-async (req, res) => {
-
+const getRecruiterApplications =async (req, res) => {
   try {
-
-    const recruiterId =
-      req.user.id;
-
-    const jobs = await Job.find({
-      createdBy: recruiterId
-    })
-    .select("_id")
-    .lean();
-
-    const jobIds = jobs.map(
-      job => job._id
-    );
-
-    const applications =
-      await Application.find({
-        job: { $in: jobIds }
-      })
+    const recruiterId =req.user.id;
+    const jobs = await Job.find({createdBy: recruiterId}).select("_id").lean();
+    const jobIds = jobs.map(job => job._id);
+    const applications =await Application.find({job: { $in: jobIds }})
       .populate({
         path: "applicant",
         select: `name email avatar headline resume skills location education projects certificates`,
@@ -208,8 +175,7 @@ async (req, res) => {
       })
       .populate({
         path: "job",
-        select:
-          "title company location salary",
+        select:"title company location salary",
         options: {
           lean: true
         }
@@ -226,7 +192,6 @@ async (req, res) => {
     });
 
   } catch (err) {
-
     console.error(
       "Recruiter applications error:",
       err
@@ -243,13 +208,9 @@ async (req, res) => {
 };
 
 const updateApplicationStatus =async (req, res) => {
-
   try {
-
     const { status } = req.body;
-
     if (!status) {
-
       return res.status(400).json({
         success: false,
         message: "Status is required"
@@ -270,11 +231,7 @@ const updateApplicationStatus =async (req, res) => {
 
     }
 
-    const application =
-      await Application.findById(
-        req.params.id
-      )
-      .populate({
+    const application =await Application.findById(req.params.id).populate({
   path: "applicant",
   select: `
     name
@@ -290,8 +247,7 @@ const updateApplicationStatus =async (req, res) => {
 })
       .populate({
         path: "job",
-        select:
-          "title company location salary",
+        select:"title company location salary",
         options: {
           lean: true
         }
@@ -307,14 +263,8 @@ const updateApplicationStatus =async (req, res) => {
 
     }
 
-    const job = await Job.findById(
-      application.job._id
-    )
-    .select("createdBy")
-    .lean();
-
+    const job = await Job.findById(application.job._id).select("createdBy").lean();
     if (!job) {
-
       return res.status(404).json({
         success: false,
         message: "Job not found"
@@ -323,24 +273,15 @@ const updateApplicationStatus =async (req, res) => {
     }
 
     if (!job.createdBy) {
-
-      console.error(
-        "Job missing createdBy:",
-        job
-      );
-
+      console.error("Job missing createdBy:",job);
       return res.status(400).json({
         success: false,
-        message:
-          "Job owner missing"
+        message:"Job owner missing"
       });
 
     }
 
-    if (
-      job.createdBy.toString() !==
-      req.user.id
-    ) {
+    if (job.createdBy.toString() !==req.user.id) {
 
       return res.status(403).json({
         success: false,
@@ -382,14 +323,9 @@ const updateApplicationStatus =async (req, res) => {
       ).emit(
         "applicationUpdated",
         {
-          _id:
-            application._id,
-
-          status:
-            application.status,
-
-          job:
-            application.job
+          _id: application._id,
+          status: application.status,
+          job:application.job
         }
       );
 
@@ -409,17 +345,10 @@ const updateApplicationStatus =async (req, res) => {
       io.to(req.user.id).emit(
         "recruiterApplicationUpdated",
         {
-          _id:
-            application._id,
-
-          status:
-            application.status,
-
-          applicant:
-            application.applicant,
-
-          job:
-            application.job
+          _id:application._id,
+          status:application.status,
+          applicant:application.applicant,
+          job:application.job
         }
       );
 
@@ -471,8 +400,7 @@ const getApplicationAnalytics =async (req, res) => {
 
     }
 
-    const analytics =
-      await Application.aggregate([
+    const analytics =await Application.aggregate([
         {
           $match: {
             job: {

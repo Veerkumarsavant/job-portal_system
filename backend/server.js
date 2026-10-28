@@ -3,10 +3,7 @@ const http = require("http");
 const mongoose = require("mongoose");
 const express = require("express");
 const morgan = require("morgan");
-<<<<<<< HEAD
 const cors = require("cors");
-=======
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 const path = require("path");
 const helmet = require("helmet");
 const compression = require("compression");
@@ -31,7 +28,6 @@ const interviewRoutes = require("./routes/interviewRoutes");
 const analyticsRoutes = require("./routes/analyticsRoutes");
 const app = express();
 
-<<<<<<< HEAD
 // Configure CORS before API routes
 app.use(cors({
   origin: [
@@ -50,8 +46,6 @@ app.use((req, res, next) => {
   next();
 });
 
-
-=======
 app.use((req, res, next) => {
 
   res.setHeader(
@@ -62,7 +56,6 @@ app.use((req, res, next) => {
   next();
 });
 
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(compression());
 app.use(express.json({ limit: "10mb" }));
@@ -103,7 +96,7 @@ notificationSocket(io);
 app.set("io", io);
 
 const PORT = process.env.PORT || 5000;
-mongoose.connect(process.env.MONGO_URI)
+mongoose.connect(process.env.MONGODB_URI)
   .then(() => {
     console.log(`MongoDB Connected: ${mongoose.connection.host}`);
 

@@ -44,11 +44,7 @@ Summary: ${resume.summary || ""}
     const text = response.output_text || "{}";
 
     try {
-      const cleaned = text
-        .replace(/```json/g, "")
-        .replace(/```/g, "")
-        .trim();
-
+      const cleaned = text.replace(/```json/g, "").replace(/```/g, "").trim();
       const result = JSON.parse(cleaned);
 
       return {
@@ -97,7 +93,6 @@ const createResume = async (req, res) => {
       });
     }
 
-<<<<<<< HEAD
     const userId = req.user._id;
 
     // Find the user's existing resume.
@@ -152,21 +147,17 @@ const createResume = async (req, res) => {
       Object.assign(resume, updates);
       await resume.save();
     } else {
-      // Create a resume only when the user has none.
       resume = await Resume.create({
         ...req.body,
         user: userId
       });
     }
 
-    // Generate AI analysis when the API key is configured.
-=======
     const resume = await Resume.create({
       ...req.body,
       user: req.user._id
     });
 
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
     if (process.env.OPENAI_API_KEY) {
       const aiResult = await generateAIAnalysis(resume);
 
@@ -181,31 +172,25 @@ const createResume = async (req, res) => {
       }
     }
 
-<<<<<<< HEAD
     return res.status(200).json({
       success: true,
       message: "Resume saved successfully",
-=======
     res.status(201).json({
       success: true,
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
       data: resume
-    });
+    })
 
   } catch (err) {
-<<<<<<< HEAD
     console.error("Create/Update Resume Error:", err);
 
     return res.status(500).json({
       success: false,
       message: "Failed to save resume",
-=======
     console.error("Create Resume Error:", err);
 
     res.status(500).json({
       success: false,
       message: "Failed to create resume",
->>>>>>> 5699061a6c4bc00f5922928d350f5bffcfa436d2
       error: err.message
     });
   }
@@ -222,8 +207,7 @@ const getResume = async (req, res) => {
       });
     }
 
-    const resume = await Resume.findById(id)
-      .populate("user", "name email");
+    const resume = await Resume.findById(id).populate("user", "name email");
 
     if (!resume) {
       return res.status(404).json({
@@ -232,11 +216,7 @@ const getResume = async (req, res) => {
       });
     }
 
-    // Ownership check
-    if (
-      resume.user._id.toString() !==
-      req.user._id.toString()
-    ) {
+    if ( resume.user._id.toString() !==req.user._id.toString()) {
       return res.status(403).json({
         success: false,
         message: "Unauthorized"
@@ -278,11 +258,7 @@ const updateResume = async (req, res) => {
       });
     }
 
-    // Ownership check
-    if (
-      existingResume.user.toString() !==
-      req.user._id.toString()
-    ) {
+    if (existingResume.user.toString() !==req.user._id.toString()) {
       return res.status(403).json({
         success: false,
         message: "Unauthorized"
@@ -395,7 +371,6 @@ const deleteResume = async (req, res) => {
     }
 
     await Resume.findByIdAndDelete(id);
-
     await Comment.deleteMany({
       resume: id
     });
@@ -457,10 +432,7 @@ const uploadResume = async (req, res) => {
     });
   }
 
-  if (
-    resume.user.toString() !==
-    req.user._id.toString()
-  ) {
+  if (resume.user.toString() !==req.user._id.toString()) {
     return res.status(403).json({
       success: false,
       message: "Unauthorized"
@@ -545,12 +517,7 @@ const getComments = async (req, res) => {
       });
     }
 
-    const comments =
-      await Comment.find({
-        resume: id
-      }).sort({
-        createdAt: -1
-      });
+    const comments =await Comment.find({resume: id}).sort({createdAt: -1});
 
     res.json({
       success: true,

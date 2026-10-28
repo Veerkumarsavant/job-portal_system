@@ -72,6 +72,8 @@ web_modules/
 .env.local
 .env.development
 .env.production
+backend/.env
+node_modules/
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
