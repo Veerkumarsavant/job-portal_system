@@ -1,6 +1,5 @@
 
 const { createClient } = require("redis");
-
 const REDIS_URL = process.env.REDIS_URL;
 
 const redisClient = createClient({
@@ -16,7 +15,7 @@ const redisClient = createClient({
   }
 });
 
-// Log each distinct error message only once (stops the ECONNREFUSED spam)
+
 let lastError = "";
 redisClient.on("error", (err) => {
   if (err.message !== lastError) {
