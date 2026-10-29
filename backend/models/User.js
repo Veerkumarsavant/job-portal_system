@@ -33,9 +33,6 @@ const userSchema = new mongoose.Schema({
 
  cover:String,
  headline:String,
- location:String,
- about:String,
-
  phone:String,
  address:String,
  resume:String,
@@ -147,6 +144,16 @@ logo: { type: String, default: "" },
   default:false   
  },
 
+ is2FAEnabled: {
+    type: Boolean,
+    default: false
+},
+
+twoFASecret: {
+    type: String,
+    default: undefined
+},
+
  emailOTP:String,
  otpExpires:Date,
 
@@ -159,6 +166,21 @@ logo: { type: String, default: "" },
 
 },{
  timestamps:true
+});
+
+const bcrypt = require("bcryptjs");
+
+userSchema.pre("save", async function () {
+    if (!this.isModified("password") || !this.password) {
+        return;
+    }
+
+    // Skip hashing if the password is already a bcrypt hash.
+    if (/^\$2[aby]\$\d{2}\$/.test(this.password)) {
+        return;
+    }
+
+    this.password = await bcrypt.hash(this.password, 12);
 });
 
 module.exports = mongoose.model("User", userSchema);

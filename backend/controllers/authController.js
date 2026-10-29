@@ -1,4 +1,4 @@
-//const bcrypt = require("bcryptjs");
+const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const { sendOTPEmail,
@@ -12,8 +12,6 @@ const { verify2FA } = require("../utils/2fa");
 const register = async (req, res) => {
 try {
 const { name, email, password, role } = req.body;
-
-    // Validate required fields
     if (!name || !email || !password) {
         return res.status(400).json({
             message: "Name, email, and password are required."
@@ -35,8 +33,6 @@ const { name, email, password, role } = req.body;
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-
-    // Generate a six-digit OTP
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const otpExpires = new Date(Date.now() + 10 * 60 * 1000);
 
@@ -89,39 +85,59 @@ const { name, email, password, role } = req.body;
 };
 
 const verifyEmailOTP = async (req, res) => {
-  try {
-    const { email, otp } = req.body;
-    const normalizedEmail = email?.trim().toLowerCase();
+    try {
+        const { email, otp } = req.body;
 
-    const user = await User.findOne({
-      email,
-      emailOTP: otp,
-      otpExpires: { $gt: Date.now() }
-    });
-    if (!user) {
-      return res.status(400).json({ message: "Invalid or expired OTP" });
+        const normalizedEmail = email?.trim().toLowerCase();
+        const normalizedOTP = String(otp ?? "").trim();
+
+        if (!normalizedEmail || !normalizedOTP) {
+            return res.status(400).json({
+                message: "Email and OTP are required."
+            });
+        }
+
+        const user = await User.findOne({
+            email: normalizedEmail,
+            emailOTP: normalizedOTP,
+            otpExpires: { $gt: new Date() }
+        });
+
+        if (!user) {
+            return res.status(400).json({
+                message: "Invalid or expired OTP."
+            });
+        }
+
+        user.isVerified = true;
+        user.emailOTP = undefined;
+        user.otpExpires = undefined;
+
+        await user.save();
+
+        const accessToken = generateAccessToken(user);
+
+        return res.status(200).json({
+            message: "Email verified successfully.",
+            accessToken,
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                isEmailVerified: user.isVerified
+            }
+        });
+
+    } catch (err) {
+        console.error("Email verification error:", err.message);
+
+        return res.status(500).json({
+            message: "Email verification failed."
+        });
     }
-    user.isVerified = true;
-    user.emailOTP = undefined;
-    user.otpExpires = undefined;
-    await user.save();
-    const accessToken = generateAccessToken(user);
-    res.json({
-      message: "Email verified successfully",
-      accessToken,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        isEmailVerified: user.isVerified
-      }
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Server error" });
-  }
 };
+
 const resendOTP = async (req, res) => {
   try {
     const { email } = req.body;
@@ -136,7 +152,7 @@ const resendOTP = async (req, res) => {
       });
     }
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    await sendOTPEmail(email, otp);
+    await sendOTPEmail(normalizedEmail, otp);
     user.emailOTP = otp;
     user.otpExpires = Date.now() + 10 * 60 * 1000;
     await user.save();
@@ -153,70 +169,134 @@ const resendOTP = async (req, res) => {
   }
 };
 
+
 const login = async (req, res) => {
-  try {
-    const { email, password } = req.body;
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(400).json({ message: "User not found" });
-    }
-    if (!user.isVerified) {
-      return res.status(403).json({ message: "Verify email first" });
-    }
-    if (password !== user.password) {
-  return res.status(400).json({ message: "Invalid password" });
-}
-    if (user.is2FAEnabled) {
-      return res.json({
-        require2FA: true,
-        userId: user._id
-      });
-    }
-    const accessToken = generateAccessToken(user);
-    res.json({
-      message: "Login successful",
-      accessToken,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        isEmailVerified: user.isVerified
-      }
+    try {
+        const { email, password } = req.body;
+
+        if (!email || !password) {
+            return res.status(400).json({
+                message: "Email and password are required."
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+
+        const user = await User.findOne({
+            email: normalizedEmail
+        });
+
+        if (!user) {
+            return res.status(404).json({
+                message: "User not found. Please register first."
+            });
+        }
+
+        if (!user.isVerified) {
+            return res.status(403).json({
+                message: "Please verify your email first."
+            });
+        }
+
+
+        const isPasswordValid = await bcrypt.compare(
+    password,
+    user.password
+);
+
+if (!isPasswordValid) {
+    return res.status(401).json({
+        message: "Invalid email or password."
     });
-  } catch (err) {
-
-  console.error(
-    "❌ Login error:",
-    err.message
-  );
-
-  res.status(500).json({
-    message: "Login failed"
-  });
-
 }
+
+        if (user.is2FAEnabled) {
+            return res.json({
+                require2FA: true,
+                userId: user._id
+            });
+        }
+
+        const accessToken = generateAccessToken(user);
+
+        return res.status(200).json({
+            message: "Login successful",
+            accessToken,
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                isEmailVerified: user.isVerified
+            }
+        });
+
+    } catch (err) {
+        console.error("Login error:", err.message);
+
+        return res.status(500).json({
+            message: "Login failed. Please try again."
+        });
+    }
 };
+
 const verify2FALogin = async (req, res) => {
-  try {
-    const { userId, token } = req.body;
-    const user = await User.findById(userId);
-    const valid = verify2FA(user.twoFASecret, token);
-    if (!valid) {
-      return res.status(400).json({ message: "Invalid OTP" });
+    try {
+        const { userId, token } = req.body;
+
+        if (!userId || !token) {
+            return res.status(400).json({
+                message: "User ID and authentication code are required."
+            });
+        }
+
+        const user = await User.findById(userId);
+
+        if (
+            !user ||
+            !user.isVerified ||
+            !user.is2FAEnabled ||
+            !user.twoFASecret
+        ) {
+            return res.status(400).json({
+                message: "Invalid 2FA login request."
+            });
+        }
+
+        const valid = verify2FA(user.twoFASecret, token);
+
+        if (!valid) {
+            return res.status(401).json({
+                message: "Invalid authentication code."
+            });
+        }
+
+        const accessToken = generateAccessToken(user);
+
+        return res.status(200).json({
+            message: "Login successful",
+            accessToken,
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                isEmailVerified: user.isVerified
+            }
+        });
+
+    } catch (err) {
+        console.error("2FA login error:", err.message);
+
+        return res.status(500).json({
+            message: "2FA verification failed."
+        });
     }
-    const accessToken = generateAccessToken(user);
-    res.json({
-      message: "Login successful",
-      accessToken
-    });
-  } catch (err) {
-    res.status(500).json({ message: "2FA failed" });
-  }
 };
+
 const forgotPassword = async (req, res) => {
   try {
-    const { email } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
     const genericResponse = {
       message: "If an account exists, email sent"
     };
@@ -240,58 +320,65 @@ const forgotPassword = async (req, res) => {
 };
 
 const resetPassword = async (req, res) => {
+    try {
+        const { token, password } = req.body;
 
-  try {
+        if (!token || !password) {
+            return res.status(400).json({
+                message: "Token and password are required."
+            });
+        }
 
-    const { token, password } = req.body;
+        const strongPassword =
+            typeof password === "string" &&
+            password.length >= 8 &&
+            /[A-Z]/.test(password) &&
+            /[a-z]/.test(password) &&
+            /[0-9]/.test(password) &&
+            /[^A-Za-z0-9]/.test(password);
 
-    if (!/^\d{4}$/.test(password)) {
+        if (!strongPassword) {
+            return res.status(400).json({
+                message:
+                    "Password must be at least 8 characters and contain uppercase, lowercase, number, and special character."
+            });
+        }
 
-  return res.status(400).json({
-    message: "Password must be exactly 4 digits"
-  });
+        const decoded = jwt.verify(
+            token,
+            process.env.JWT_SECRET
+        );
 
-}
+        if (decoded.purpose !== "password-reset") {
+            return res.status(400).json({
+                message: "Invalid password reset token."
+            });
+        }
 
-    const decoded = jwt.verify(
-  token,
-  process.env.JWT_SECRET
-);
+        const user = await User.findById(decoded.id);
 
-if (decoded.purpose !== "password-reset") {
-  return res.status(400).json({
-    message: "Invalid password reset token"
-  });
-}
+        if (!user) {
+            return res.status(400).json({
+                message: "Invalid password reset token."
+            });
+        }
 
+        user.password = password;
+        await user.save();
 
-    const user = await User.findById(decoded.id);
+        return res.status(200).json({
+            message: "Password reset successful."
+        });
 
-    if (!user) {
-      return res.status(400).json({
-        message: "Invalid token"
-      });
+    } catch (err) {
+        console.error("Password reset error:", err.message);
+
+        return res.status(400).json({
+            message: "Invalid or expired password reset token."
+        });
     }
-
-    user.password = password;
-
-    await user.save();
-
-    res.json({
-      message: "Password reset successful"
-    });
-
-  } catch (err) {
-
-    console.log("RESET ERROR:", err.message);
-
-    res.status(400).json({
-      message: err.message
-    });
-
-  }
-
 };
+
 
 module.exports = {
   register,

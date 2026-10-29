@@ -1,9 +1,7 @@
 const path = require("path");
 const fs = require("fs");
-
 const envPath = path.join(__dirname, ".env");
 require("dotenv").config({ path: envPath });
-
 const http = require("http");
 const mongoose = require("mongoose");
 const express = require("express");
@@ -12,13 +10,10 @@ const cors = require("cors");
 const helmet = require("helmet");
 const compression = require("compression");
 const { Server } = require("socket.io");
-
 const notificationSocket = require("./sockets/notificationSocket");
 require("./config/passport");
-
 const rateLimiter = require("./middleware/rateLimiter");
 const errorHandler = require("./utils/errorHandler");
-
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
 const postRoutes = require("./routes/postRoutes");
@@ -33,9 +28,7 @@ const recruiterRoutes = require("./routes/recruiterRoutes");
 const messageRoutes = require("./routes/messageRoutes");
 const interviewRoutes = require("./routes/interviewRoutes");
 const analyticsRoutes = require("./routes/analyticsRoutes");
-
 const app = express();
-
 app.set("trust proxy", 1);
 
 const allowedOrigins = [
@@ -71,14 +64,11 @@ app.use(compression());
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ limit: "10mb", extended: true }));
 app.use(morgan("dev"));
-
 app.use("/api/auth/login", rateLimiter.loginLimiter);
 app.use("/api/auth/register", rateLimiter.loginLimiter);
 app.use(express.static(path.join(__dirname, "../frontend")));
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 app.use("/resumes", express.static(path.join(__dirname, "uploads/resumes")));
-
-
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/posts", postRoutes);
@@ -93,15 +83,12 @@ app.use("/api/recruiter", recruiterRoutes);
 app.use("/api/messages", messageRoutes);
 app.use("/api/interviews", interviewRoutes);
 app.use("/api/analytics", analyticsRoutes);
-
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok", service: "ProConnect API" });
 });
 
 app.use(errorHandler);
-
 const server = http.createServer(app);
-
 const io = new Server(server, {
   cors: {
     origin: allowedOrigins,
@@ -150,9 +137,7 @@ if (!MONGO_URI) {
   process.exit(1);
 }
 
-mongoose
-  .connect(MONGO_URI)
-  .then(() => {
+mongoose.connect(MONGO_URI).then(() => {
     console.log(`MongoDB Connected: ${mongoose.connection.host}`);
 
     server.listen(PORT, () => {
