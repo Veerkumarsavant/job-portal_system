@@ -156,13 +156,12 @@ twoFASecret: {
 
  emailOTP:String,
  otpExpires:Date,
-
-
  resetPasswordToken:String,
  resetPasswordExpire:Date,
-
-
- refreshToken:String
+ refreshToken: {
+    type: String,
+    default: null
+}
 
 },{
  timestamps:true
@@ -172,11 +171,6 @@ const bcrypt = require("bcryptjs");
 
 userSchema.pre("save", async function () {
     if (!this.isModified("password") || !this.password) {
-        return;
-    }
-
-    // Skip hashing if the password is already a bcrypt hash.
-    if (/^\$2[aby]\$\d{2}\$/.test(this.password)) {
         return;
     }
 

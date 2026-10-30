@@ -1,5 +1,6 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
 const User = require("../models/User");
 const { sendOTPEmail,
   sendPasswordResetEmail
@@ -33,7 +34,7 @@ const { name, email, password, role } = req.body;
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = crypto.randomInt(100000, 1000000).toString();
     const otpExpires = new Date(Date.now() + 10 * 60 * 1000);
 
     let user = await User.findOne({ email: normalizedEmail });
@@ -45,7 +46,6 @@ const { name, email, password, role } = req.body;
     }
 
     if (user) {
-        // Update an existing unverified account
         user.name = name;
         user.password = password;
         user.role = role || user.role || "user";
@@ -54,7 +54,6 @@ const { name, email, password, role } = req.body;
 
         await user.save();
     } else {
-        // Create a new unverified account
         user = await User.create({
             name,
             email: normalizedEmail,
@@ -66,7 +65,6 @@ const { name, email, password, role } = req.body;
         });
     }
 
-    // Send OTP after the account and OTP are saved
     await sendOTPEmail(normalizedEmail, otp);
 
     return res.status(200).json({
@@ -151,11 +149,11 @@ const resendOTP = async (req, res) => {
         message: "User already verified"
       });
     }
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    await sendOTPEmail(normalizedEmail, otp);
+    const otp = crypto.randomInt(100000, 1000000).toString();
     user.emailOTP = otp;
-    user.otpExpires = Date.now() + 10 * 60 * 1000;
+    user.otpExpires = new Date(Date.now() + 10 * 60 * 1000);
     await user.save();
+    await sendOTPEmail(normalizedEmail, otp);
     const response = {
       message: "OTP resent successfully"
     };
@@ -339,8 +337,7 @@ const resetPassword = async (req, res) => {
 
         if (!strongPassword) {
             return res.status(400).json({
-                message:
-                    "Password must be at least 8 characters and contain uppercase, lowercase, number, and special character."
+                message: "Password must contain at least 8 characters, uppercase, lowercase, number and special character."
             });
         }
 
@@ -359,12 +356,14 @@ const resetPassword = async (req, res) => {
 
         if (!user) {
             return res.status(400).json({
-                message: "Invalid password reset token."
+                message: "User not found."
             });
         }
 
         user.password = password;
-        await user.save();
+user.refreshToken = undefined;
+
+await user.save();
 
         return res.status(200).json({
             message: "Password reset successful."

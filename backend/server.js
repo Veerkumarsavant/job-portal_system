@@ -32,17 +32,23 @@ const app = express();
 app.set("trust proxy", 1);
 
 const allowedOrigins = [
-  "http://localhost:5500",
-  "http://127.0.0.1:5500",
-  "http://localhost:5000",
-  "http://127.0.0.1:5000"
+    "http://localhost:5500",
+    "http://127.0.0.1:5500",
+    "http://localhost:5000",
+    "http://127.0.0.1:5000",
+    "https://job-portal-system-y666.onrender.com"
 ];
 
 if (process.env.FRONTEND_URL) {
-  allowedOrigins.push(process.env.FRONTEND_URL.replace(/\/$/, ""));
+    allowedOrigins.push(
+        process.env.FRONTEND_URL.replace(/\/$/, "")
+    );
 }
+
 if (process.env.RENDER_EXTERNAL_URL) {
-  allowedOrigins.push(process.env.RENDER_EXTERNAL_URL.replace(/\/$/, ""));
+    allowedOrigins.push(
+        process.env.RENDER_EXTERNAL_URL.replace(/\/$/, "")
+    );
 }
 
 app.use(
@@ -64,7 +70,6 @@ app.use(compression());
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ limit: "10mb", extended: true }));
 app.use(morgan("dev"));
-app.use("/api/auth/login", rateLimiter.loginLimiter);
 app.use("/api/auth/register", rateLimiter.loginLimiter);
 app.use(express.static(path.join(__dirname, "../frontend")));
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
@@ -111,11 +116,11 @@ function debugMongoUri(uri) {
 
   try {
     const u = new URL(uri);
-    console.log("DB host:", u.host);
-    console.log("DB user:", decodeURIComponent(u.username));
-    console.log("DB path:", u.pathname);
-    console.log("Password length:", decodeURIComponent(u.password).length);
-    console.log("URI has whitespace:", /\s/.test(uri));
+   // console.log("DB host:", u.host);
+  //  console.log("DB user:", decodeURIComponent(u.username));
+   // console.log("DB path:", u.pathname);
+  //  console.log("Password length:", decodeURIComponent(u.password).length);
+  //  console.log("URI has whitespace:", /\s/.test(uri));
 
     if (fs.existsSync(envPath)) {
       const fromFile = require("dotenv").parse(fs.readFileSync(envPath)).MONGO_URI;
