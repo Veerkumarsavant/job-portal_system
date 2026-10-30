@@ -1,159 +1,328 @@
+
+
+const API_BASE_URL = "http://localhost:5000";
+
+
 (async () => {
 
-  if (window.__AUTO_LOGIN_DONE__) return;
-  window.__AUTO_LOGIN_DONE__ = true;
+```
+if (window.__AUTO_LOGIN_DONE__) return;
+window.__AUTO_LOGIN_DONE__ = true;
 
-  if (!window.location.pathname.includes("login.html")) return;
+if (!window.location.pathname.includes("login.html")) return;
 
-  const token = localStorage.getItem("accessToken");
-  if (!token) return;
+const token = localStorage.getItem("accessToken");
 
-  try {
+if (!token) return;
+
+try {
+
     const data = await authFetch("/auth/me");
+
     if (!data) return;
+
     const user = data.user || data;
+
     if (!user) return;
+
     localStorage.setItem("user", JSON.stringify(user));
+
     const role = (user.role || "").toLowerCase();
-    console.log("✅ Auto-login redirect");
+
     console.log("AUTO LOGIN ROLE:", role);
 
     if (role === "admin") {
-      window.location.replace("/admin/dashboard.html");
+        window.location.replace("/admin/dashboard.html");
     } else if (role === "recruiter") {
-      window.location.replace("/recruiter/dashboard.html");
+        window.location.replace("/recruiter/dashboard.html");
     } else {
-      window.location.replace("/pages/feed.html");
+        window.location.replace("/pages/feed.html");
     }
 
-  } catch (err) {
-    console.warn("Auto-login failed", err);
-  }
+} catch (err) {
+
+    console.warn("Auto-login failed:", err);
+
+}
+```
 
 })();
 
-function googleLogin(){
-  window.location.href = "/api/auth/google";
+
+function googleLogin() {
+
+window.location.href = `${API_BASE_URL}/api/auth/google`;
+
 }
 
+// ============================================
+// DOM ELEMENTS
+// ============================================
 
 const form = document.getElementById("loginForm");
 const emailInput = document.getElementById("email");
 const passwordInput = document.getElementById("password");
 const errorMsg = document.getElementById("errorMsg");
+
 const btn = document.getElementById("loginBtn");
 const btnText = document.getElementById("btnText");
 const spinner = document.getElementById("spinner");
+
 const successOverlay = document.getElementById("successOverlay");
 
+// ============================================
+// PASSWORD VISIBILITY
+// ============================================
 
 document.getElementById("togglePassword")?.addEventListener("click", () => {
-  passwordInput.type =
+
+```
+passwordInput.type =
     passwordInput.type === "password" ? "text" : "password";
+```
+
 });
 
-form.addEventListener("submit", async (e) => {
-  e.preventDefault();
+// ============================================
+// LOGIN FORM
+// ============================================
 
-  const email = emailInput.value.trim();
-  const password = passwordInput.value.trim();
-  errorMsg.innerText = "";
+form?.addEventListener("submit", async (e) => {
 
-  if (!email || !password) {
+```
+e.preventDefault();
+
+const email = emailInput.value.trim();
+const password = passwordInput.value.trim();
+
+errorMsg.innerText = "";
+
+if (!email || !password) {
+
     errorMsg.innerText = "Email and password required";
+
     return;
-  }
 
-  btn.disabled = true;
-  btnText.innerText = "Logging in...";
-  spinner.classList.remove("hidden");
+}
 
-  try {
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ email, password }),
-      credentials: "include"
+btn.disabled = true;
+btnText.innerText = "Logging in...";
+
+spinner?.classList.remove("hidden");
+
+
+try {
+
+    // ====================================
+    // LOGIN API REQUEST
+    // ====================================
+
+    const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
+
+        method: "POST",
+
+        headers: {
+            "Content-Type": "application/json"
+        },
+
+        credentials: "include",
+
+        body: JSON.stringify({
+            email,
+            password
+        })
+
     });
 
-    const data = await res.json();
+
+    // ====================================
+    // SAFE JSON RESPONSE HANDLING
+    // ====================================
+
+    const responseText = await res.text();
+
+    let data = {};
+
+    try {
+
+        data = responseText ? JSON.parse(responseText) : {};
+
+    } catch {
+
+        throw new Error(
+            "Backend returned an invalid JSON response."
+        );
+
+    }
+
+
+    // ====================================
+    // ERROR HANDLING
+    // ====================================
 
     if (!res.ok) {
-    const message = data.message || "Login failed.";
 
-    if (
-        res.status === 403 &&
-        message.toLowerCase().includes("verify")
-    ) {
-        sessionStorage.setItem("pendingVerificationEmail", email);
+        const message = data.message || "Login failed.";
+
+        if (
+            res.status === 403 &&
+            message.toLowerCase().includes("verify")
+        ) {
+
+            sessionStorage.setItem(
+                "pendingVerificationEmail",
+                email
+            );
+
+            window.location.replace(
+                `/pages/verify-otp.html?email=${encodeURIComponent(email)}`
+            );
+
+            return;
+
+        }
+
+        throw new Error(message);
+
+    }
+
+
+    // ====================================
+    // USER VALIDATION
+    // ====================================
+
+    const user = data.user;
+
+    if (!user || !data.accessToken) {
+
+        throw new Error(
+            "Access token or user details are missing."
+        );
+
+    }
+
+
+    // ====================================
+    // EMAIL VERIFICATION
+    // ====================================
+
+    const isEmailVerified =
+        user.isEmailVerified === true ||
+        user.emailVerified === true ||
+        user.isVerified === true;
+
+    if (!isEmailVerified) {
+
+        sessionStorage.setItem(
+            "pendingVerificationEmail",
+            email
+        );
+
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("user");
 
         window.location.replace(
             `/pages/verify-otp.html?email=${encodeURIComponent(email)}`
         );
 
         return;
+
     }
 
-    throw new Error(message);
-}
 
-const user = data.user || data;
-if (!data.user || !data.accessToken) {
-    throw new Error("Access token or user details are missing.");
-}
-const isEmailVerified =user.isEmailVerified === true || user.emailVerified === true || user.isVerified === true;
+    // ====================================
+    // SAVE AUTHENTICATION DATA
+    // ====================================
 
-if (!isEmailVerified) {
-    sessionStorage.setItem("pendingVerificationEmail", email);
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("user");
-    window.location.replace(
-        `/pages/verify-otp.html?email=${encodeURIComponent(email)}`
+    localStorage.setItem(
+        "accessToken",
+        data.accessToken
     );
-    return;
-}
 
-if (!data.accessToken || !data.user) {
-    throw new Error(
-        "The server response is missing the access token or user details."
+    localStorage.setItem(
+        "user",
+        JSON.stringify(user)
     );
-}
-
-localStorage.setItem("accessToken", data.accessToken);
-localStorage.setItem("user", JSON.stringify(data.user));
 
 
-    document.querySelector(".auth-wrapper")?.classList.add("hidden");
+    // ====================================
+    // SUCCESS UI
+    // ====================================
+
+    document
+        .querySelector(".auth-wrapper")
+        ?.classList.add("hidden");
+
     successOverlay?.classList.remove("hidden");
 
-  
+
+    // ====================================
+    // ROLE-BASED REDIRECT
+    // ====================================
 
     setTimeout(() => {
 
-  const role = (data.user?.role || "user").toString().toLowerCase().trim();
+        const role = (user.role || "user")
+            .toString()
+            .toLowerCase()
+            .trim();
 
-  console.log("FINAL ROLE:", role);
+        console.log("LOGIN SUCCESS");
+        console.log("USER ROLE:", role);
 
-  if (role === "admin") {
-    window.location.replace("/admin/dashboard.html");
-  } else if (role === "recruiter") {
-    window.location.replace("/recruiter/dashboard.html");
-  } else {
-    window.location.replace("/pages/feed.html");
-  }
-}, 800);;
-  } catch (err) {
+        if (role === "admin") {
+
+            window.location.replace(
+                "/admin/dashboard.html"
+            );
+
+        } else if (role === "recruiter") {
+
+            window.location.replace(
+                "/recruiter/dashboard.html"
+            );
+
+        } else {
+
+            window.location.replace(
+                "/pages/feed.html"
+            );
+
+        }
+
+    }, 800);
+
+
+} catch (err) {
+
     console.error("Login error:", err);
+
     errorMsg.innerText = err.message;
 
-  } finally {
+
+} finally {
+
     btn.disabled = false;
+
     btnText.innerText = "Login";
-    spinner.classList.add("hidden");
-  }
+
+    spinner?.classList.add("hidden");
+
+}
+```
+
 });
 
+// ============================================
+// DEBUG
+// ============================================
 
-console.log("LOGIN SCRIPT RUNNING ON:", window.location.pathname);
+console.log(
+"LOGIN SCRIPT RUNNING ON:",
+window.location.pathname
+);
+
+console.log(
+"BACKEND API:",
+API_BASE_URL
+);
