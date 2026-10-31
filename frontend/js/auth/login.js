@@ -12,7 +12,21 @@ const token = localStorage.getItem("accessToken");
 if (!token) return;
 
 try {
-    const data = await authFetch("/auth/me");
+    const response = await fetch(`${window.API}/auth/me`, {
+    method: "GET",
+    headers: window.authHeaders(),
+    credentials: "include"
+});
+
+if (!response.ok) {
+    if (response.status === 401) {
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("user");
+    }
+    return;
+}
+
+const data = await response.json();
     if (!data) return;
     const user = data.user || data;
     if (!user) return;
@@ -67,7 +81,7 @@ btn.disabled = true;
 btnText.innerText = "Logging in...";
 spinner?.classList.remove("hidden");
 try {
-    const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
+    const res = await fetch(`${window.API}/auth/login`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json"
@@ -218,7 +232,4 @@ console.log(
 window.location.pathname
 );
 
-console.log(
-"BACKEND API:",
-API_BASE_URL
-);
+console.log("BACKEND API:", window.API);
