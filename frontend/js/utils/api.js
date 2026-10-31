@@ -114,10 +114,21 @@ function apiDelete(url) {
 }
 
 
+// =====================================
+// GLOBAL API EXPORTS
+// =====================================
+
 window.api = api;
+
+
+window.authFetch = api;
+
 window.apiGet = apiGet;
 window.apiPost = apiPost;
 window.apiPut = apiPut;
 window.apiDelete = apiDelete;
+
 window.setToken = setToken;
 window.clearAuth = clearAuth;
+
+console.log("✅ ProConnect API initialized:", API_BASE);
