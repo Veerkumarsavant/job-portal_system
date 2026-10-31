@@ -2,79 +2,90 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Feed | ProConnect</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <title>Feed | ProConnect</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/css/feed.css">
 </head>
 <body>
 
-<header class="navbar">
-  <h2>ProConnect</h2>
+<a class="skip-link" href="#main">Skip to feed</a>
 
-  <nav>
+<header class="navbar">
+  <a class="navbar__brand" href="/">ProConnect</a>
+
+  <nav aria-label="Primary">
     <a href="/user/profile.html">Profile</a>
     <a href="/pages/jobs.html">Jobs</a>
     <a href="/user/messages.html">Messages</a>
-    <a href="/pages/notifications.html">
-      🔔 <span id="notificationBadge">0</span>
+    <a href="/pages/notifications.html" aria-label="Notifications">
+      <span aria-hidden="true">🔔</span>
+      <span id="notificationBadge" class="badge" hidden>0</span>
     </a>
   </nav>
 
-  <button id="navbarLogoutBtn">Logout</button>
+  <button type="button" id="navbarLogoutBtn" class="btn btn--danger btn--sm">
+    Logout
+  </button>
 </header>
 
-<div id="notificationContainer"></div>
+<!-- Toasts: announced politely by screen readers -->
+<div id="notificationContainer" class="toast-container"
+     role="status" aria-live="polite"></div>
 
-<main class="feed-container">
+<main id="main" class="feed-container">
+  <h1 class="visually-hidden">Your feed</h1>
 
-  <aside class="left-sidebar">
+  <aside class="left-sidebar" aria-label="Your profile">
     <div class="profile-card">
       <img
         id="profileAvatar"
-        src="/images/default-avatar.png"
-        alt="Profile Picture"
         class="profile-avatar"
+        src="/images/default-avatar.png"
+        alt="Your profile picture"
+        width="90" height="90"
       >
 
-      <h3 id="profileName">User</h3>
+      <h2 id="profileName">User</h2>
       <p id="profileHeadline">No headline added</p>
 
       <div class="profile-actions">
-        <button onclick="location.href='/user/profile.html'">
+        <a class="btn btn--primary btn--block" href="/user/profile.html">
           View Profile
-        </button>
-
-        <button id="profileLogoutBtn">
+        </a>
+        <button type="button" id="profileLogoutBtn" class="btn btn--danger btn--block">
           Logout
         </button>
       </div>
     </div>
   </aside>
 
-  <section class="feed">
+  <section class="feed" aria-label="Posts">
 
     <div class="create-post">
-      <textarea
-        id="postContent"
-        placeholder="Share something..."
-      ></textarea>
+      <label for="postContent" class="visually-hidden">Write a post</label>
+      <textarea id="postContent" placeholder="Share something..."></textarea>
 
-      <input
-        type="file"
-        id="postImage"
-        accept="image/*"
-      >
+      <label for="postImage" class="visually-hidden">Attach an image</label>
+      <input type="file" id="postImage" accept="image/*">
 
       <div id="imagePreview"></div>
 
-      <button id="publishPost">
-        Post
-      </button>
+      <div class="create-post__actions">
+        <button type="button" id="publishPost" class="btn btn--primary">
+          Post
+        </button>
+      </div>
     </div>
 
-    <div id="feedPosts"></div>
+    <div id="feedPosts" class="feed__posts"></div>
 
-    <div id="emptyFeed" class="hidden">
+    <div id="emptyFeed" class="empty-state hidden">
       No posts yet 🚀
     </div>
 
@@ -82,8 +93,9 @@
 
 </main>
 
+<!-- Classic script first so the `io` global exists; the module runs after parsing -->
 <script src="/socket.io/socket.io.js"></script>
-<script src="/js/feed.js"></script>
+<script src="/js/feed.js" type="module"></script>
 
 </body>
 </html>

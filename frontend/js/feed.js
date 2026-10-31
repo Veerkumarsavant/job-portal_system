@@ -1,441 +1,420 @@
+/* feed.js
+   Load with: <script src="/js/feed.js" type="module"></script>
+   Module scripts are deferred and run before DOMContentLoaded, so the DOM is
+   ready, nothing leaks onto window, and the inline onclick="openImage()" is gone.
+   (socket.io.js still loads first, so the `io` global exists.) */
 
-document.addEventListener("DOMContentLoaded", init);
+const TOKEN_KEY = "accessToken";
+const DEFAULT_AVATAR = "/images/default-avatar.png";
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const TOAST_MS = 3000;
 
-let socket = null;
+const $ = (id) => document.getElementById(id);
 
-let retryingSocket = false;
+const state = {
+  me: null,
+  socket: null,
+  unread: 0,
+  previewUrl: null,
+  likes: new Map(),            // postId -> { liked, count, pending }
+};
 
+init();
 
-async function init(){
-  console.log("🔥 INIT STARTED");
+async function init() {
+  if (!localStorage.getItem(TOKEN_KEY)) return redirectToLogin();
 
-  const token = localStorage.getItem("accessToken");
-  if (!token) return redirectToLogin();
-
-  await loadUser();
-  initLogout();
-  connectSocket();
-  loadFeed();
+  bindUI();
+  if (!(await loadUser())) return;   // need my id first to compute "liked by me"
+  await loadFeed();
+  loadUnreadCount();                 // fire and forget
+  connectSocket();                   // after the feed so loadFeed can't wipe a live post
 }
 
+/* ---------------- tiny DOM helper (safe by construction) ---------------- */
 
-function escapeHTML(str = "") {
-  return str.replace(/[&<>"']/g, m => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  }[m]));
+function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === "class") el.className = value;
+    else if (key === "dataset") Object.assign(el.dataset, value);
+    else if (value !== false && value != null) el.setAttribute(key, value === true ? "" : value);
+  }
+  el.append(...children);           // strings become text nodes, never HTML
+  return el;
 }
 
-function redirectToLogin(){
-  localStorage.removeItem("accessToken");
+/* ---------------- API ---------------- */
+
+class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;           // 0 = network failure
+  }
+}
+
+async function api(path, { method = "GET", body } = {}) {
+  const headers = { Authorization: `Bearer ${localStorage.getItem(TOKEN_KEY)}` };
+  let payload;
+
+  if (body instanceof FormData) {
+    payload = body;                 // browser sets the multipart boundary
+  } else if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    payload = JSON.stringify(body);
+  }
+
+  let res;
+  try {
+    res = await fetch(`/api${path}`, { method, headers, body: payload });
+  } catch {
+    throw new ApiError(0, "You appear to be offline.");
+  }
+
+  if (res.status === 401) {         // the ONLY case that logs the user out
+    redirectToLogin();
+    throw new ApiError(401, "Session expired");
+  }
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new ApiError(res.status, data?.message || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+function redirectToLogin() {
+  localStorage.removeItem(TOKEN_KEY);
+  state.socket?.disconnect();
   window.location.replace("/auth/login.html");
 }
 
-async function apiGet(url){
-  const token = localStorage.getItem("accessToken");
+/* ---------------- helpers ---------------- */
 
-  try{
-    const res = await fetch(`/api${url}`, {
-      headers: { Authorization: `Bearer ${token}` }
-    });
+function getImageUrl(path, fallback = DEFAULT_AVATAR) {
+  if (!path) return fallback;
+  if (/^https?:\/\//i.test(path)) return path;
 
-    if(res.status === 401) return null;
-    return await res.json();
-
-  }catch(err){
-    console.error("GET ERROR:", err);
-    return null;
-  }
+  const clean = path.replace(/^\/+/, "");
+  if (/^(images|uploads)\//.test(clean)) return `/${clean}`;
+  if (/^(posts|covers|avatars)\//.test(clean)) return `/uploads/${clean}`;
+  if (!clean.includes("/")) return `/uploads/posts/${clean}`;
+  return `/uploads/${clean}`;
 }
+// Better long-term: make the API always return a ready-to-use URL and delete this.
 
-async function apiPost(url, body){
-  const token = localStorage.getItem("accessToken");
+const myId = () => state.me?._id ?? state.me?.id;
 
-  try{
-    const options = {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` }
-    };
-
-    if(body instanceof FormData){
-      options.body = body;
-    } else {
-      options.headers["Content-Type"] = "application/json";
-      options.body = JSON.stringify(body);
-    }
-
-    const res = await fetch(`/api${url}`, options);
-
-    if(res.status === 401) return null;
-    return await res.json();
-
-  }catch(err){
-    console.error("POST ERROR:", err);
-    return null;
-  }
+// Handles likes as an array of ids or an array of populated users.
+function isLikedBy(post, userId) {
+  if (!userId) return false;
+  return (post.likes || []).some((l) => String(l?._id ?? l) === String(userId));
 }
-
-
-function getImageUrl(
-  path,
-  fallback = "/images/default-avatar.png"
-) {
-
-  if (!path) {
-    return fallback;
-  }
-
-  path = path.replace(/^\/+/, "");
-
-
-  if (path.startsWith("http")) {
-    return path;
-  }
-
-
-  if (path.startsWith("images/")) {
-    return `/${path}`;
-  }
-
-  if (path.startsWith("uploads/")) {
-    return `/${path}`;
-  }
-
-  if (path.startsWith("posts/")) {
-    return `/uploads/${path}`;
-  }
-
-
-  if (path.startsWith("covers/")) {
-    return `/uploads/${path}`;
-  }
-
-  if (path.startsWith("avatars/")) {
-    return `/uploads/${path}`;
-  }
-
-  if (!path.includes("/")) {
-    return `/uploads/posts/${path}`;
-  }
-
-  return `/uploads/${path}`;
-}
-
-
-async function loadUser() {
-  const user = await apiGet("/auth/me");
-
-  if (!user) {
-    redirectToLogin();
-    return;
-  }
-
-  const profileName = document.getElementById("profileName");
-  const profileHeadline = document.getElementById("profileHeadline");
-  const avatar = document.getElementById("profileAvatar");
-
-  if (profileName) {
-    profileName.textContent = user.name || "User";
-  }
-
-  if (profileHeadline) {
-    profileHeadline.textContent =
-      user.headline || "No headline added";
-  }
-
-  if (avatar && user.avatar) {
-    avatar.src = getImageUrl(user.avatar);
-  }
-}
-
 
 function showNotification(msg) {
-  const container = document.getElementById("notificationContainer");
+  const container = $("notificationContainer");
   if (!container) return;
-
-  const div = document.createElement("div");
-  div.className = "notification";
-  div.innerText = msg;
-
-  container.appendChild(div);
-
-  setTimeout(() => div.remove(), 3000);
+  const toast = h("div", { class: "toast" }, msg);
+  container.append(toast);
+  setTimeout(() => toast.remove(), TOAST_MS);
 }
 
-
-window.addEventListener("beforeunload", () => {
-  if (socket) socket.disconnect();
-});
-
-function updateNotificationBadge(count) {
-  const badge = document.getElementById("notificationBadge");
-  if (badge) badge.innerText = count;
+function setBadge(count) {
+  const badge = $("notificationBadge");
+  if (!badge) return;
+  badge.textContent = count > 99 ? "99+" : String(count);
+  badge.hidden = count <= 0;
 }
 
-
-function initLogout() {
-  const logoutButtons = document.querySelectorAll(
-    'button, a'
-  );
-
-  let count = 0;
-
-  logoutButtons.forEach(button => {
-    if (button.textContent.trim().toLowerCase() !== "logout") {
-      return;
-    }
-
-    if (button.dataset.logoutInitialized === "true") {
-      return;
-    }
-
-    button.dataset.logoutInitialized = "true";
-
-    button.addEventListener("click", event => {
-      event.preventDefault();
-      localStorage.removeItem("accessToken");
-      window.location.replace("/auth/login.html");
-    });
-
-    count++;
-  });
-
-  console.log(`Initialized ${count} logout button(s).`);
+function updateEmptyState() {
+  $("emptyFeed")?.classList.toggle("hidden", $("feedPosts").children.length > 0);
 }
 
-function connectSocket() {
+/* ---------------- user / session ---------------- */
 
-    const token = localStorage.getItem("accessToken");
-
-    if (!token) {
-        console.error("Socket connection cancelled: Token missing");
-        return;
-    }
-
-    if (socket) {
-        socket.removeAllListeners();
-        socket.disconnect();
-    }
-
-    socket = io(window.location.origin, {
-        auth: {
-            token: token
-        },
-        transports: ["polling", "websocket"],
-        reconnection: true,
-        reconnectionAttempts: 5,
-        reconnectionDelay: 2000
-    });
-
-    socket.on("connect", () => {
-        console.log("✅ Socket connected:", socket.id);
-    });
-
-    socket.on("connect_error", (err) => {
-        console.error("❌ Socket connection failed:", err.message);
-    });
-
-    socket.on("disconnect", (reason) => {
-        console.log("Socket disconnected:", reason);
-    });
-
-    socket.on("newPost", (post) => {
-        renderPost(post, true);
-    });
-
-    socket.on("notification", (data) => {
-        showNotification(data.message);
-
-        const badge = document.getElementById("notificationBadge");
-        const current = Number(badge?.innerText || 0);
-
-        updateNotificationBadge(current + 1);
-    });
-
-    socket.on("postReactionUpdate", (post) => {
-        updatePostUI(post);
-    });
-}
-
-document.getElementById("postImage")?.addEventListener("change", e => {
-  const file = e.target.files[0];
-  if(!file) return;
-
-  document.getElementById("imagePreview").innerHTML =
-    `<img src="${URL.createObjectURL(file)}" width="100%">`;
-});
-
-document.getElementById("publishPost").onclick = async () => {
-
-  const content = document.getElementById("postContent").value.trim();
-  const image = document.getElementById("postImage").files[0];
-
-  if(!content && !image){
-    return alert("Post cannot be empty");
-  }
-
-  const formData = new FormData();
-  if(content) formData.append("content", content);
-  if(image) formData.append("image", image);
-
-  const post = await apiPost("/posts", formData);
-  if(!post) return redirectToLogin();
-
-  document.getElementById("postContent").value = "";
-  document.getElementById("postImage").value = "";
-  document.getElementById("imagePreview").innerHTML = "";
-
-  renderPost(post, true);
-};
-
-
-async function loadFeed() {
-  console.log("📡 Loading feed...");
-
-  const container = document.getElementById("feedPosts");
-  const empty = document.getElementById("emptyFeed");
-  container.innerHTML = `
-    <div class="skeleton skeleton-post"></div>
-    <div class="skeleton skeleton-post"></div>
-    <div class="skeleton skeleton-post"></div>
-  `;
-
-  const posts = await apiGet("/posts/feed");
-
-  if (!posts) return redirectToLogin();
-
-  container.innerHTML = "";
-
-  if (posts.length === 0) {
-    if (empty) empty.classList.remove("hidden");
-    return;
-  }
-
-  if (empty) empty.classList.add("hidden");
-
-  posts.forEach(post => renderPost(post));
-}
-
-
-function renderPost(post, prepend=false){
-
-  if (document.getElementById(`post-${post._id}`)) return;
-
-  const div = document.createElement("div");
-  div.className = "post-card";
-  div.id = `post-${post._id}`;
-
-  div.innerHTML = `
-    <strong>${post.author?.name || "User"}</strong>
-    <p>${escapeHTML(post.content || "")}</p>
-
-    ${post.image ? `
-      <img 
-        src="${getImageUrl(post.image)}" 
-        width="100%" 
-        class="post-image"
-        onclick="openImage(this.src)"
-      >
-    ` : ""}
-
-    <button 
-      class="like-btn"
-      id="like-btn-${post._id}"
-    >
-      👍 <span id="likes-${post._id}">
-        ${post.likes?.length || 0}
-      </span>
-    </button>
-  `;
-
-  const btn = div.querySelector(`#like-btn-${post._id}`);
-  btn.onclick = () => likePost(post._id);
-
-  const container = document.getElementById("feedPosts");
-  prepend ? container.prepend(div) : container.appendChild(div);
-}
-
-function openImage(src){
-  const overlay = document.createElement("div");
-
-  overlay.style = `
-    position:fixed;
-    top:0;left:0;
-    width:100%;height:100%;
-    background:rgba(0,0,0,0.8);
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    z-index:999;
-  `;
-
-  overlay.innerHTML = `
-    <img src="${src}" style="max-width:90%; max-height:90%; border-radius:10px;">
-  `;
-
-  overlay.onclick = () => overlay.remove();
-
-  document.body.appendChild(overlay);
-}
-
-function updatePostUI(post){
-  const btn = document.getElementById(`like-btn-${post._id}`);
-  const countEl = document.getElementById(`likes-${post._id}`);
-  if (!btn || !countEl) return;
-  if (btn.dataset.localUpdate === "true") {
-    btn.dataset.localUpdate = "false";
-    return;
-  }
-  countEl.innerText = post.likes.length;
-  btn.classList.add("liked");
-  setTimeout(() => btn.classList.remove("liked"), 300);
-}
-
-async function likePost(postId) {
-  const btn = document.getElementById(`like-btn-${postId}`);
-  const countEl = document.getElementById(`likes-${postId}`);
-
-  if (!btn || !countEl) return;
-  if (btn.dataset.loading === "true") return;
-
-  btn.dataset.loading = "true";
-  btn.dataset.localUpdate = "true";
-  btn.disabled = true;
-
-  const current = Number(countEl.innerText || 0);
-
-  // ⚡ Optimistic UI
-  countEl.innerText = current + 1;
-  btn.classList.add("liked");
-
-  setTimeout(() => btn.classList.remove("liked"), 300);
-
+async function loadUser() {
   try {
-    const res = await apiPost(`/posts/${postId}/like`);
+    const user = await api("/auth/me");
+    state.me = user;
 
-    if (!res) {
-      // rollback only if still optimistic
-      if (Number(countEl.innerText) === current + 1) {
-        countEl.innerText = current;
-      }
-      redirectToLogin();
-      return;
-    }
+    $("profileName").textContent = user.name || "User";
+    $("profileHeadline").textContent = user.headline || "No headline added";
 
-    countEl.innerText = res.likes.length;
-
+    const avatar = $("profileAvatar");
+    avatar.addEventListener("error", () => { avatar.src = DEFAULT_AVATAR; }, { once: true });
+    avatar.src = getImageUrl(user.avatar);
+    return true;
   } catch (err) {
-    console.error("Like error:", err);
+    if (err.status !== 401) showNotification(err.message);
+    return false;
+  }
+}
 
-    if (Number(countEl.innerText) === current + 1) {
-      countEl.innerText = current;
-    }
+async function logout() {
+  try { await api("/auth/logout", { method: "POST" }); } catch { /* best effort */ }
+  redirectToLogin();
+}
 
+async function loadUnreadCount() {
+  try {
+    const { count } = await api("/notifications/unread-count"); // adjust to your real route
+    state.unread = count || 0;
+    setBadge(state.unread);
+  } catch { /* badge stays hidden */ }
+}
+
+/* ---------------- UI wiring ---------------- */
+
+function bindUI() {
+  ["navbarLogoutBtn", "profileLogoutBtn"].forEach((id) =>
+    $(id)?.addEventListener("click", logout));
+
+  $("postImage").addEventListener("change", onImageChosen);
+  $("publishPost").addEventListener("click", publishPost);
+  $("feedPosts").addEventListener("click", onFeedClick);
+  window.addEventListener("pagehide", () => state.socket?.disconnect());
+}
+
+function onFeedClick(e) {
+  const card = e.target.closest(".post-card");
+  if (!card) return;
+
+  if (e.target.closest(".like-btn")) {
+    toggleLike(card.dataset.postId);
+  } else if (e.target.closest(".post-card__media")) {
+    openImage(card.querySelector("img").src);
+  }
+}
+
+/* ---------------- composer ---------------- */
+
+function clearPreview() {
+  if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+  state.previewUrl = null;
+  $("imagePreview").replaceChildren();
+}
+
+function onImageChosen(e) {
+  clearPreview();                                   // also handles "user cancelled"
+  const file = e.target.files[0];
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    e.target.value = "";
+    return showNotification("Please choose an image file.");
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    e.target.value = "";
+    return showNotification("Image must be under 5 MB.");
+  }
+
+  state.previewUrl = URL.createObjectURL(file);
+  $("imagePreview").append(h("img", { src: state.previewUrl, alt: "Selected image preview" }));
+}
+
+async function publishPost() {
+  const btn = $("publishPost");
+  const textarea = $("postContent");
+  const content = textarea.value.trim();
+  const image = $("postImage").files[0];
+
+  if (!content && !image) {
+    showNotification("Post cannot be empty.");
+    return textarea.focus();
+  }
+
+  const form = new FormData();
+  if (content) form.append("content", content);
+  if (image) form.append("image", image);
+
+  btn.disabled = true;                              // no double-posts
+  try {
+    const post = await api("/posts", { method: "POST", body: form });
+    textarea.value = "";
+    $("postImage").value = "";
+    clearPreview();
+    renderPost(post, { prepend: true });
+    updateEmptyState();
+  } catch (err) {
+    // Draft is preserved on failure, and a network error no longer logs you out.
+    if (err.status !== 401) showNotification(err.message || "Couldn't publish. Try again.");
   } finally {
-    btn.dataset.loading = "false";
     btn.disabled = false;
   }
+}
+
+/* ---------------- feed ---------------- */
+
+function buildErrorState(onRetry) {
+  return h("div", { class: "empty-state" },
+    h("p", {}, "Couldn't load your feed."),
+    h("button", { type: "button", class: "btn btn--primary btn--sm", onclick: null }, "Retry"),
+  ).appendChild(document.createTextNode("")) && (() => {
+    const box = h("div", { class: "empty-state" });
+    const btn = h("button", { type: "button", class: "btn btn--primary btn--sm" }, "Retry");
+    btn.addEventListener("click", onRetry);
+    box.append(h("p", {}, "Couldn't load your feed."), btn);
+    return box;
+  })();
+}
+
+async function loadFeed() {
+  const container = $("feedPosts");
+  container.setAttribute("aria-busy", "true");
+  container.replaceChildren(
+    ...Array.from({ length: 3 }, () => h("div", { class: "skeleton skeleton-post" })),
+  );
+
+  try {
+    const posts = await api("/posts/feed");
+    container.replaceChildren();
+    posts.forEach((p) => renderPost(p));
+  } catch (err) {
+    if (err.status !== 401) container.replaceChildren(buildErrorState(loadFeed));
+  } finally {
+    container.setAttribute("aria-busy", "false");
+    updateEmptyState();
+  }
+}
+
+function renderPost(post, { prepend = false } = {}) {
+  const id = post?._id;
+  if (!id || $(`post-${id}`)) return;               // dedupe (e.g. socket echo of your own post)
+
+  state.likes.set(id, {
+    liked: isLikedBy(post, myId()),
+    count: post.likes?.length ?? 0,
+    pending: false,
+  });
+
+  const card = h("article", { class: "post-card", id: `post-${id}`, dataset: { postId: id } },
+    h("strong", { class: "post-author" }, post.author?.name || "User"),
+    h("p", { class: "post-body" }, post.content || ""),
+  );
+
+  if (post.image) {
+    card.append(
+      h("button", { class: "post-card__media", type: "button", "aria-label": "View image full size" },
+        h("img", { src: getImageUrl(post.image), alt: "Post image", loading: "lazy", decoding: "async" }),
+      ),
+    );
+  }
+
+  card.append(
+    h("button", { class: "like-btn", type: "button" },
+      h("span", { "aria-hidden": "true" }, "👍"),
+      h("span", { class: "like-count" }, "0"),
+    ),
+  );
+
+  const container = $("feedPosts");
+  prepend ? container.prepend(card) : container.append(card);
+  paintLike(id);
+}
+
+/* ---------------- likes ---------------- */
+
+function paintLike(postId, { pop = false } = {}) {
+  const s = state.likes.get(postId);
+  const btn = $(`post-${postId}`)?.querySelector(".like-btn");
+  if (!s || !btn) return;
+
+  btn.setAttribute("aria-pressed", String(s.liked));
+  btn.querySelector(".like-count").textContent = s.count;
+
+  if (pop) {
+    btn.classList.add("pop");
+    btn.addEventListener("animationend", () => btn.classList.remove("pop"), { once: true });
+  }
+}
+
+async function toggleLike(postId) {
+  const s = state.likes.get(postId);
+  if (!s || s.pending) return;
+
+  const before = { liked: s.liked, count: s.count };
+  s.pending = true;
+  s.liked = !s.liked;                                // optimistic: +1 OR -1
+  s.count += s.liked ? 1 : -1;
+  paintLike(postId, { pop: s.liked });
+
+  try {
+    const res = await api(`/posts/${postId}/like`, { method: "POST" });
+    s.liked = isLikedBy(res, myId());                // server is the source of truth
+    s.count = res.likes?.length ?? s.count;
+  } catch (err) {
+    Object.assign(s, before);                        // rollback
+    if (err.status !== 401) showNotification("Couldn't update your like.");
+  } finally {
+    s.pending = false;
+    paintLike(postId);
+  }
+}
+
+// Socket update: absolute values, so no "localUpdate" flag is needed.
+function applyReactionUpdate(post) {
+  const s = state.likes.get(post._id);
+  if (!s || s.pending) return;                       // our own response will settle it
+  s.count = post.likes?.length ?? s.count;
+  s.liked = isLikedBy(post, myId());
+  paintLike(post._id);
+}
+
+/* ---------------- lightbox ---------------- */
+
+function openImage(src) {
+  const opener = document.activeElement;
+  const overlay = h("div", {
+    class: "lightbox", role: "dialog", "aria-modal": "true",
+    "aria-label": "Image viewer", tabindex: "-1",
+  }, h("img", { src, alt: "Post image, enlarged" }));
+
+  const close = () => {
+    overlay.remove();
+    document.removeEventListener("keydown", onKey);
+    opener?.focus?.();
+  };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+
+  overlay.addEventListener("click", close);
+  document.addEventListener("keydown", onKey);
+  document.body.append(overlay);
+  overlay.focus();
+}
+
+/* ---------------- realtime ---------------- */
+
+function connectSocket() {
+  if (!localStorage.getItem(TOKEN_KEY)) return;
+
+  if (state.socket) {
+    state.socket.removeAllListeners();
+    state.socket.disconnect();
+  }
+
+  const socket = io({
+    // A function is re-run on every (re)connect, so a refreshed token is picked up.
+    auth: (cb) => cb({ token: localStorage.getItem(TOKEN_KEY) }),
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 10000,                     // exponential backoff, retries forever
+  });
+  state.socket = socket;
+
+  socket.on("connect_error", (err) => {
+    console.error("Socket connection failed:", err.message);
+    // If the server's auth middleware rejected us, socket.io will NOT retry on its own.
+    if (!socket.active) redirectToLogin();
+  });
+
+  socket.on("newPost", (post) => {
+    renderPost(post, { prepend: true });
+    updateEmptyState();
+  });
+
+  socket.on("notification", (data) => {
+    showNotification(data.message);
+    setBadge(++state.unread);
+  });
+
+  socket.on("postReactionUpdate", applyReactionUpdate);
 }

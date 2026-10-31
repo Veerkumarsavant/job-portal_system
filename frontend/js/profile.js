@@ -1,29 +1,67 @@
 
-if (!window.socket) {
-  window.socket = io(window.location.origin, {
-    transports: ["websocket"],
-    withCredentials: true,
-    reconnection: true,
-    reconnectionAttempts: 5,
-    reconnectionDelay: 1000,
-    auth: {token: localStorage.getItem("accessToken")}
-  });
-}
 
-const socket = window.socket;
-let feedReloadTimeout;
+(function () {
 
-socket.on("connect", () => {
-  console.log("✅ Socket connected:", socket.id);
-});
+    if (window.PROCONNECT_SOCKET_INITIALIZED) {
+        return;
+    }
 
-socket.on("connect_error", (err) => {
-  console.error("❌ Socket error:", err.message);
-});
+    window.PROCONNECT_SOCKET_INITIALIZED = true;
 
-socket.on("disconnect", (reason) => {
-  console.warn("⚠️ Socket disconnected:", reason);
-});
+    if (typeof window.io !== "function") {
+        console.error("Socket.IO client library not loaded");
+        return;
+    }
+
+    if (!window.socket) {
+
+        window.socket = window.io(
+            window.PROCONNECT_CONFIG?.SOCKET_URL ||
+            window.location.origin,
+            {
+                transports: ["websocket", "polling"],
+                withCredentials: true,
+                reconnection: true,
+                reconnectionAttempts: 5,
+                reconnectionDelay: 1000,
+
+                auth: {
+                    token: window.getToken?.() || ""
+                }
+            }
+        );
+
+    }
+
+    const socket = window.socket;
+
+    window.refreshSocketAuth = function () {
+
+        socket.auth = {
+            token: window.getToken?.() || ""
+        };
+
+        if (socket.connected) {
+            socket.disconnect();
+        }
+
+        socket.connect();
+
+    };
+
+    socket.on("connect", () => {
+        console.log("Socket connected:", socket.id);
+    });
+
+    socket.on("connect_error", error => {
+        console.error("Socket connection error:", error.message);
+    });
+
+    socket.on("disconnect", reason => {
+        console.warn("Socket disconnected:", reason);
+    });
+
+})();
 
 socket.on("notificationUpdate",() => {
     loadCount();
@@ -127,31 +165,54 @@ let CURRENT_USER = null;
 const $ = (id) => document.getElementById(id);
 
 async function initProfilePage() {
-  CURRENT_USER = await apiGet("/auth/me");
-  if (!CURRENT_USER) return;
 
-  const profileId = getProfileIdFromURL() || CURRENT_USER._id;
-
-  if (socket.connected) {
-    socket.emit("joinProfile", CURRENT_USER._id);
-  } else {
-    socket.once("connect", () => {
-      socket.emit("joinProfile", CURRENT_USER._id);
+    const data = await apiGet("/auth/me", {
+        redirectOn401: false
     });
-  }
 
-  if (profileId !== CURRENT_USER._id) {
-    await trackProfileVisit(profileId);
-  }
+    if (!data) return;
 
-  await Promise.all([
-    loadProfile(profileId),
-    loadFeed()
-  ]);
+    CURRENT_USER = data.user || data;
 
-  setupVisitorListener();
-  loadSuggestedUsers();
-  loadVisitors();
+    if (!CURRENT_USER?._id) {
+        throw new Error("User information unavailable");
+    }
+
+    const profileId =
+        getProfileIdFromURL() || CURRENT_USER._id;
+
+    const socket = window.socket;
+
+    if (socket) {
+
+        const joinProfile = () => {
+            socket.emit("joinProfile", CURRENT_USER._id);
+        };
+
+        if (socket.connected) {
+            joinProfile();
+        } else {
+            socket.once("connect", joinProfile);
+        }
+
+    }
+
+    if (profileId !== CURRENT_USER._id) {
+        await trackProfileVisit(profileId);
+    }
+
+    await Promise.all([
+        loadProfile(profileId),
+        loadFeed()
+    ]);
+
+    setupVisitorListener();
+
+    await Promise.all([
+        loadSuggestedUsers(),
+        loadVisitors()
+    ]);
+
 }
 
 function setupVisitorListener() {
@@ -1101,11 +1162,18 @@ window.followUser = async (id) => {
   await apiPost(`/users/follow/${id}`);
   loadSuggestedUsers();
 };
-window.logout = () => {
- cleanupSocket();
- socket.disconnect();
- clearAuth();
- window.location = "/auth/login.html";
+
+window.logout = async () => {
+
+    if (window.ProConnectAuth?.logout) {
+        await window.ProConnectAuth.logout();
+        return;
+    }
+
+    window.socket?.disconnect();
+    window.clearAuth?.();
+    window.location.replace("/auth/login.html");
+
 };
 
 function capitalize(str) {

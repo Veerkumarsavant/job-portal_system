@@ -1,186 +1,180 @@
-function getToken() {
-return localStorage.getItem("accessToken");
-}
 
-function setToken(token) {
-if (token) {
-localStorage.setItem("accessToken", token);
-}
-}
+(function () {
+    if (window.PROCONNECT_AUTH_INITIALIZED) {
+        return;
+    }
+    window.PROCONNECT_AUTH_INITIALIZED = true;
+    function isAuthenticated() {
+        return !!window.getToken();
 
-function clearAuth() {
-localStorage.removeItem("accessToken");
-localStorage.removeItem("user");
-}
+    }
 
-const API_BASE_URL = window.API || `${window.location.origin}/api`;
+    function getCurrentUser() {
+        try {
+            const user = localStorage.getItem("user");
+            return user ? JSON.parse(user) : null;
+        } catch (error) {
+            console.error("User data parsing failed:", error);
+            return null;
+        }
+    }
 
-let refreshPromise = null;
-
-async function api(url, options = {}) {
-
-const token = getToken();
-
-const isFormData =typeof FormData !== "undefined" &&options.body instanceof FormData;
-
-const config = {
-    method: options.method || "GET",
-
-    headers: {
-        ...(token && {
-            Authorization: `Bearer ${token}`
-        }),
-
-        ...(!isFormData && options.body && {
-            "Content-Type": "application/json"
-        }),
-
-        ...(options.headers || {})
-    },
-
-    body: options.body,
-    credentials: "include"
-};
-
-let res = await fetch(`${API_BASE_URL}${url}`, config);
-
-if (
-    res.status === 401 &&
-    !url.includes("/auth/refresh") &&
-    !url.includes("/auth/login") &&
-    !url.includes("/auth/register") &&
-    !url.includes("/auth/verify-otp") &&
-    !url.includes("/auth/2fa/verify-login")
-) {
-
-    try {
-
-        if (!refreshPromise) {
-
-            refreshPromise = fetch(
-                `${API_BASE_URL}/auth/refresh`,
-                {
-                    method: "POST",
-                    credentials: "include"
-                }
-            )
-                .then(async response => {
-                    if (!response.ok) {
-                        throw new Error("Refresh failed");
-                    }
-                    return response.json();
-
-                })
-                .then(data => {
-                    if (!data.accessToken) {
-                        throw new Error("New access token missing");
-                    }
-
-                    setToken(data.accessToken);
-                    return data.accessToken;
-
-                })
-                .finally(() => {
-                    refreshPromise = null;
-                });
-
+    async function fetchCurrentUser() {
+        try {
+            const data = await window.apiGet("/auth/me",{ redirectOn401: false });
+            if (!data) {
+                return null;
+            }
+            const user = data.user || data;
+            if (!user) {
+                return null;
+            }
+            localStorage.setItem("user",JSON.stringify(user));
+            return user;
+        } catch (error) {
+            console.error("Unable to fetch current user:",error);
+            return null;
         }
 
-        const newToken = await refreshPromise;
+    }
 
-        config.headers = {
-            ...config.headers,
-            Authorization: `Bearer ${newToken}`
+
+    async function requireAuth(options = {}) {
+        const {
+            redirect = true,
+            refreshUser = false
+        } = options;
+        if (!isAuthenticated()) {
+            if (redirect) {
+                window.location.replace("/auth/login.html");
+            }
+            return null;
+        }
+
+        let user = getCurrentUser();
+        if (refreshUser || !user) {
+            user = await fetchCurrentUser();
+        }
+
+        if (!user) {
+            if (redirect) {
+                window.location.replace("/auth/login.html");
+            }
+            return null;
+        }
+        return user;
+    }
+
+    function getUserRole() {
+        const user = getCurrentUser();
+        return (user?.role || "user").toString().toLowerCase().trim();
+    }
+
+
+    function hasRole(...roles) {
+        const currentRole = getUserRole()
+        return roles.map(role => role.toLowerCase()).includes(currentRole);
+    }
+
+
+    function redirectByRole(user = getCurrentUser()) {
+        if (!user) {
+            window.location.replace("/auth/login.html");
+            return;
+        }
+
+        const role = (user.role || "user").toString().toLowerCase().trim();
+        const routes = {
+            admin: "/admin/dashboard.html",
+            recruiter: "/recruiter/dashboard.html",
+            user: "/pages/feed.html"
         };
 
-        res = await fetch(`${API_BASE_URL}${url}`, config);
+        window.location.replace( routes[role] || routes.user);
+    }
 
-        if (res.status === 401) {
-            clearAuth();
-            window.location.href = "/auth/login.html";
-            throw new Error("Session expired");
+
+    async function requireRole(...allowedRoles) {
+        const user = await requireAuth();
+        if (!user) {
+            return null;
         }
 
-    } catch (err) {
-        console.error("Session refresh failed:", err.message);
-        clearAuth();
-        window.location.href = "/auth/login.html";
-        throw err;
+        const role = (user.role || "user").toString().toLowerCase().trim();
+        const allowed = allowedRoles.map(
+            item => item.toLowerCase()
+        );
+
+        if (!allowed.includes(role)) {
+            console.warn("Access denied. User role:",role);
+            window.location.replace("/pages/feed.html");
+            return null;
+
+        }
+
+        return user;
 
     }
-}
 
-let data = null;
 
-const isJSON = res.headers
-    .get("content-type")
-    ?.includes("application/json");
+    async function logout() {
+        try {
+            if (typeof window.apiPost === "function") {
+                await window.apiPost(
+                    "/auth/logout",
+                    {},
+                    { redirectOn401: false }
+                );
+            }
 
-if (res.status !== 204 && isJSON) {
+        } catch (error) {
+            console.warn("Server logout request failed:",error.message );
+        } finally {
+            window.clearAuth();
+            sessionStorage.removeItem("pendingVerificationEmail");
+            window.location.replace("/auth/login.html");
+        }
 
-    try {
-        data = await res.json();
-    } catch {
-        data = null;
     }
 
-}
-
-if (!res.ok) {
-    throw new Error(data?.message || "API Error");
-}
-
-return data;
-
-
-}
-
-function apiGet(url) {
-return api(url, {
-method: "GET"
-});
-}
-
-function apiPost(url, body) {
+    function googleLogin() {
+        const apiBase =window.PROCONNECT_CONFIG?.API_BASE_URL || window.API;
+        if (!apiBase) {
+            console.error("API configuration missing");
+            return;
+        }
+        window.location.href = `${apiBase}/auth/google`;
+    }
 
 
-const options = {
-    method: "POST"
-};
+    function updateCurrentUser(updatedUser) {
+        if (!updatedUser) {
+            return;
+        }
+        localStorage.setItem("user",JSON.stringify(updatedUser));
 
-if (
-    typeof FormData !== "undefined" &&
-    body instanceof FormData
-) {
-    options.body = body;
-
-} else if (body !== undefined) {
-    options.body = JSON.stringify(body);
-}
-
-return api(url, options);
+    }
 
 
-}
+    window.ProConnectAuth = {
+        isAuthenticated,
+        getCurrentUser,
+        fetchCurrentUser,
+        requireAuth,
+        getUserRole,
+        hasRole,
+        redirectByRole,
+        requireRole,
+        logout,
+        googleLogin,
+         updateCurrentUser
+    };
 
-function apiPut(url, body) {
-return api(url, {
-method: "PUT",
-body: JSON.stringify(body)
-});
-}
+    window.googleLogin = googleLogin;
+    window.logout = logout;
+    window.requireAuth = requireAuth;
+    console.log(
+        "ProConnect Authentication initialized"
+    );
 
-function apiDelete(url) {
-return api(url, {
-method: "DELETE"
-});
-}
-
-window.getToken = getToken;
-window.setToken = setToken;
-window.clearAuth = clearAuth;
-window.api = api;
-window.apiGet = apiGet;
-window.apiPost = apiPost;
-window.apiPut = apiPut;
-window.apiDelete = apiDelete;
+})();

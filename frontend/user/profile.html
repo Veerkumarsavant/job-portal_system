@@ -32,7 +32,11 @@
     <span id="connectionCount">0</span>
   </div>
    <div class="card stat-card">
-    <h4><a href="../user/resume-builder.html">resume-bulider</a></h4>
+    <button class="primary-btn edit-profile-btn"
+        type="button"
+        onclick="openEdit()">
+  Edit Profile
+</button>
   </div>
   <div class="card stat-card">
     <h4>Profile Visitors</h4><span id="visitorCount">0</span><div id="visitorsList"></div>
@@ -157,32 +161,10 @@
     </div>
   </div>
 </div>
-<script src="../socket.io/socket.io.js"></script>
 <script src="../js/config.js"></script>
-<script src="../js/core/api.js"></script>
+<script src="../js/utils/api.js"></script>
+<script src="../socket.io/socket.io.js"></script>
 <script src="../js/auth.js"></script>
 <script src="../js/profile.js"></script>
-
-<script>
-
-function showToast(message,type = "info"){
- const toast =document.createElement("div");
- toast.className =`toast toast-${type}`;
- toast.textContent = message;
- document.body.appendChild(toast);
- setTimeout(() => {
-  toast.classList.add("show");
- }, 50);
-
- setTimeout(() => {
-  toast.classList.remove("show");
-  setTimeout(() => {
-   toast.remove();
-  },300);
- },3000);
-
-}
-
-</script>
 </body>
 </html>

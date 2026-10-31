@@ -1,134 +1,284 @@
-const API_BASE = window.API || "http://localhost:5000/api";
-
-function getToken() {
-  return localStorage.getItem("accessToken");
-}
-
-function setToken(token) {
-  localStorage.setItem("accessToken", token);
-}
-
-function clearAuth() {
-  localStorage.removeItem("accessToken");
-  localStorage.removeItem("user");
-}
 
 
-async function api(url, options = {}) {
-  const token = getToken();
+(function () {
+  "use strict";
 
-  const method = typeof options.method === "string"
-    ? options.method
-    : "GET";
+  if (window.PROCONNECT_API_INITIALIZED) return;
+  window.PROCONNECT_API_INITIALIZED = true;
 
-  const isFormData = options.body instanceof FormData;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const API_BASE =
+    window.PROCONNECT_CONFIG?.API_BASE_URL ||
+    window.API ||
+    `${window.location.origin}/api`;
 
-  const config = {
-    method,
-    signal: controller.signal,
-    credentials: "include",
+  let refreshPromise = null;
 
-    headers: {
-      ...(token && { Authorization: `Bearer ${token}` }),
-      "Cache-Control": "no-cache",
-      "Pragma": "no-cache",
-
-      ...(!isFormData && options.body && {
-        "Content-Type": "application/json"
-      }),
-
-      ...(options.headers || {})
-    },
-
-    body: options.body
-  };
-
-  console.log(`📡 API: ${method} ${url}`);
-
-  try {
-    const res = await fetch(`${API_BASE}${url}`, config);
-    clearTimeout(timeout);
-
-    if (res.status === 401) {
-      console.warn("🔒 Unauthorized → redirect login");
-
-      clearAuth();
-      window.location.href = "/auth/login.html";
-      return;
-    }
-
-    let data = null;
-    try {
-      data = await res.json();
-    } catch {
-      // no JSON response
-    }
-
-    if (!res.ok) {
-      console.error("❌ API ERROR:", {
-        status: res.status,
-        data
-      });
-
-      throw new Error(data?.message || `Error ${res.status}`);
-    }
-
-    return data;
-
-  } catch (err) {
-    clearTimeout(timeout);
-
-    if (err.name === "AbortError") {
-      console.error("⏱ Request timeout");
-      throw new Error("Request timeout");
-    }
-
-    console.error("❌ Network/API error:", err.message);
-    throw err;
+  function getToken() {
+    return localStorage.getItem("accessToken");
   }
-}
+
+  function setToken(token) {
+    if (token && typeof token === "string") {
+      localStorage.setItem("accessToken", token);
+    }
+  }
+
+  function clearAuth() {
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("user");
+  }
+
+  async function refreshAccessToken() {
+    if (!refreshPromise) {
+      refreshPromise = (async () => {
+        const response = await fetch(
+          `${API_BASE}/auth/refresh`,
+          {
+            method: "POST",
+            credentials: "include"
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error("Refresh token expired");
+        }
+
+        const data = await response.json();
+
+        if (!data.accessToken) {
+          throw new Error("Access token missing");
+        }
+
+        setToken(data.accessToken);
+
+        return data.accessToken;
+
+      })().finally(() => {
+        refreshPromise = null;
+      });
+    }
+
+    return refreshPromise;
+  }
 
 
-function apiGet(url) {
-  return api(url, { method: "GET" });
-}
+  async function apiRequest(url, options = {}, retry = true) {
 
-function apiPost(url, body) {
-  return api(url, {
-    method: "POST",
-    body: body instanceof FormData ? body : JSON.stringify(body)
-  });
-}
+    if (
+      typeof options !== "object" ||
+      options === null ||
+      Array.isArray(options)
+    ) {
+      throw new Error("Invalid API options");
+    }
 
-function apiPut(url, body) {
-  return api(url, {
-    method: "PUT",
-    body: JSON.stringify(body)
-  });
-}
+    const {
+      redirectOn401 = true,
+      timeout = 15000,
+      ...requestOptions
+    } = options;
 
-function apiDelete(url) {
-  return api(url, { method: "DELETE" });
-}
+    const method = (
+      requestOptions.method || "GET"
+    ).toUpperCase();
+
+    const isFormData =
+      typeof FormData !== "undefined" &&
+      requestOptions.body instanceof FormData;
+
+    const headers = {
+      ...(getToken()
+        ? { Authorization: `Bearer ${getToken()}` }
+        : {}),
+      ...(requestOptions.headers || {})
+    };
+
+    if (
+      !isFormData &&
+      requestOptions.body &&
+      !headers["Content-Type"]
+    ) {
+      headers["Content-Type"] = "application/json";
+    }
+
+    const endpoint = `${API_BASE}${url}`;
+
+    const controller = new AbortController();
+
+    const timer = setTimeout(
+      () => controller.abort(),
+      timeout
+    );
+
+    const config = {
+      ...requestOptions,
+      method,
+      headers,
+      credentials: "include",
+      signal: controller.signal,
+      body: ["GET", "HEAD"].includes(method)
+        ? undefined
+        : requestOptions.body
+    };
+
+    try {
+
+      console.log(`📡 API: ${method} ${url}`);
+
+      let response = await fetch(endpoint, config);
+
+      clearTimeout(timer);
+
+      const excludedRoutes = [
+        "/auth/login",
+        "/auth/register",
+        "/auth/refresh",
+        "/auth/logout"
+      ];
+
+      const shouldRefresh =
+        response.status === 401 &&
+        retry &&
+        !excludedRoutes.some(route => url.startsWith(route));
+
+      if (shouldRefresh) {
+
+        try {
+
+          const newToken = await refreshAccessToken();
+
+          const retryController = new AbortController();
+
+          const retryTimer = setTimeout(
+            () => retryController.abort(),
+            timeout
+          );
+
+          try {
+            response = await fetch(endpoint, {
+              ...config,
+              signal: retryController.signal,
+              headers: {
+                ...headers,
+                Authorization: `Bearer ${newToken}`
+              }
+            });
+          } finally {
+            clearTimeout(retryTimer);
+          }
+
+        } catch (error) {
+
+          clearAuth();
+
+          if (redirectOn401) {
+            window.location.replace("/auth/login.html");
+          }
+
+          throw new Error("Session expired. Please log in again.");
+        }
+      }
+
+      if (response.status === 401) {
+
+        if (redirectOn401) {
+          clearAuth();
+          window.location.replace("/auth/login.html");
+        }
+
+        throw new Error("Unauthorized");
+      }
 
 
-// =====================================
-// GLOBAL API EXPORTS
-// =====================================
+      if (response.status === 204) {
+        return {};
+      }
 
-window.api = api;
+      const contentType =
+        response.headers.get("content-type") || "";
 
+      let data;
 
-window.authFetch = api;
+      if (contentType.includes("application/json")) {
+        data = await response.json();
+      } else {
+        data = await response.text();
+      }
 
-window.apiGet = apiGet;
-window.apiPost = apiPost;
-window.apiPut = apiPut;
-window.apiDelete = apiDelete;
+      if (!response.ok) {
+        throw new Error(
+          data?.message ||
+          data?.error ||
+          `Request failed: ${response.status}`
+        );
+      }
 
-window.setToken = setToken;
-window.clearAuth = clearAuth;
+      return data;
 
-console.log("✅ ProConnect API initialized:", API_BASE);
+    } catch (error) {
+
+      clearTimeout(timer);
+
+      if (error.name === "AbortError") {
+        throw new Error("Request timeout");
+      }
+
+      console.error(
+        `❌ API ERROR [${method} ${url}]:`,
+        error.message
+      );
+
+      throw error;
+    }
+  }
+
+  function apiGet(url, options = {}) {
+    return apiRequest(url, {
+      ...options,
+      method: "GET"
+    });
+  }
+
+  function apiPost(url, body, options = {}) {
+    return apiRequest(url, {
+      ...options,
+      method: "POST",
+      body: body instanceof FormData
+        ? body
+        : JSON.stringify(body)
+    });
+  }
+
+  function apiPut(url, body, options = {}) {
+    return apiRequest(url, {
+      ...options,
+      method: "PUT",
+      body: body instanceof FormData
+        ? body
+        : JSON.stringify(body)
+    });
+  }
+
+  function apiDelete(url, options = {}) {
+    return apiRequest(url, {
+      ...options,
+      method: "DELETE"
+    });
+  }
+
+  window.getToken = getToken;
+  window.setToken = setToken;
+  window.clearAuth = clearAuth;
+
+  window.api = apiRequest;
+  window.apiRequest = apiRequest;
+  window.authFetch = apiRequest;
+
+  window.apiGet = apiGet;
+  window.apiPost = apiPost;
+  window.apiPut = apiPut;
+  window.apiDelete = apiDelete;
+
+  console.log("✅ ProConnect API initialized:", API_BASE);
+
+})();
