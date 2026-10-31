@@ -206,68 +206,58 @@ function initLogout() {
   console.log(`Initialized ${count} logout button(s).`);
 }
 
-
-
-
 function connectSocket() {
-  const token = localStorage.getItem("accessToken");
 
-  if (!token) {
-    console.log("❌ No token, skipping socket");
-    return;
-  }
+    const token = localStorage.getItem("accessToken");
 
-  if (socket) {
-    socket.removeAllListeners();
-    socket.disconnect();
-  }
-
-  socket = io(window.location.origin, {
-    transports: ["websocket"],
-    auth: { token }
-  });
-
-  socket.on("connect", () => {
-    console.log("✅ Socket connected:", socket.id);
-  });
-
-  socket.on("connect_error", (err) => {
-    console.error("❌ Socket error:", err.message);
-
-    if (err.message === "Auth error" && !retryingSocket) {
-      retryingSocket = true;
-
-      const newToken = localStorage.getItem("accessToken");
-
-      if (!newToken) {
-        redirectToLogin();
+    if (!token) {
+        console.error("Socket connection cancelled: Token missing");
         return;
-      }
-
-      socket.auth = { token: newToken };
-
-      setTimeout(() => {
-        socket.connect();
-        retryingSocket = false;
-      }, 1000);
     }
-  });
 
-  socket.on("newPost", (post) => {
-    renderPost(post, true);
-  });
+    if (socket) {
+        socket.removeAllListeners();
+        socket.disconnect();
+    }
 
-  socket.on("notification", (data) => {
-    showNotification(data.message);
+    socket = io(window.location.origin, {
+        auth: {
+            token: token
+        },
+        transports: ["polling", "websocket"],
+        reconnection: true,
+        reconnectionAttempts: 5,
+        reconnectionDelay: 2000
+    });
 
-    const badge = document.getElementById("notificationBadge");
-    const current = Number(badge?.innerText || 0);
-    updateNotificationBadge(current + 1);
-  });
+    socket.on("connect", () => {
+        console.log("✅ Socket connected:", socket.id);
+    });
 
-  socket.on("postReactionUpdate", (post) => {
-    updatePostUI(post);
-  });
+    socket.on("connect_error", (err) => {
+        console.error("❌ Socket connection failed:", err.message);
+    });
+
+    socket.on("disconnect", (reason) => {
+        console.log("Socket disconnected:", reason);
+    });
+
+    socket.on("newPost", (post) => {
+        renderPost(post, true);
+    });
+
+    socket.on("notification", (data) => {
+        showNotification(data.message);
+
+        const badge = document.getElementById("notificationBadge");
+        const current = Number(badge?.innerText || 0);
+
+        updateNotificationBadge(current + 1);
+    });
+
+    socket.on("postReactionUpdate", (post) => {
+        updatePostUI(post);
+    });
 }
 
 document.getElementById("postImage")?.addEventListener("change", e => {

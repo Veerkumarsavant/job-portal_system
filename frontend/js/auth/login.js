@@ -1,9 +1,5 @@
 
-const API_BASE_URL =
-    window.location.hostname === "localhost" ||
-    window.location.hostname === "127.0.0.1"
-        ? "http://localhost:5000"
-        : window.location.origin;
+//const API_BASE_URL =window.location.hostname === "localhost" ||window.location.hostname === "127.0.0.1"? "http://localhost:5000": window.location.origin;
 (async () => {
 
 if (window.__AUTO_LOGIN_DONE__) return;
@@ -37,7 +33,7 @@ try {
 
 
 function googleLogin() {
-window.location.href = `${API_BASE_URL}/api/auth/google`;
+window.location.href = `${window.API}/auth/google`;
 }
 
 
