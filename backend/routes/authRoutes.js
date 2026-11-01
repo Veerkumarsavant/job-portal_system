@@ -10,6 +10,34 @@ const User = require("../models/User");
 const crypto = require("crypto");
 const { generateAccessToken, generateRefreshToken } = require("../utils/generateToken");
 
+
+function hashToken(token) {
+    return crypto
+        .createHash("sha256")
+        .update(token)
+        .digest("hex");
+}
+
+async function issueTokens(user, res) {
+
+    const accessToken = generateAccessToken(user);
+    const refreshToken = generateRefreshToken(user);
+
+    user.refreshToken = hashToken(refreshToken);
+
+    await user.save();
+e
+    res.cookie("refreshToken", refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+        path: "/api/auth"
+    });
+
+    return accessToken;
+}
+
 router.get("/admin/dashboard",protect,allowRoles("admin"),
   (req, res) => {
     res.json({ message: "Admin dashboard" });

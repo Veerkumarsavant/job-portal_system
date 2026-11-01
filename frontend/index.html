@@ -2,134 +2,176 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ProConnect | Professional Career Platform</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProConnect | Find jobs, hire talent, grow your career</title>
+<meta name="description" content="ProConnect is a career platform to search jobs, build a resume, track applications and message recruiters.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/index.css">
 </head>
 <body>
+<div class="glow" aria-hidden="true"></div>
 
-<div class="bg">
-  <div class="blob blob1"></div>
-  <div class="blob blob2"></div>
-  <div class="blob blob3"></div>
-</div>
-
-<header class="navbar">
-  <div class="logo">ProConnect</div>
-  <div class="nav-links">
-    <a href="./auth/login.html">Login</a>
-    <a href="./auth/register.html">Register</a>
-
+<header class="navbar"><div class="wrap">
+  <a href="#" class="logo"><i>P</i>ProConnect</a>
+  <nav class="nav-links" aria-label="Main">
+    <a href="#jobs">Browse jobs</a><a href="#audience">For recruiters</a><a href="#tools">Career tools</a>
+  </nav>
+  <div class="nav-cta">
+    <a class="btn" href="./auth/login.html">Log in</a>
+    <a class="btn primary" href="./auth/register.html">Create account</a>
   </div>
-</header>
-<section class="hero">
-  <div class="hero-content">
-    <h1>Build <span class="typing"></span></h1>
-    <p> AI-powered recruitment platform for job seekers, recruiters, and professional networking.
-    </p>
-    <div class="hero-buttons">
-      <a href="./auth/register.html" class="btn primary-btn">Get Started</a>
-      <a href="./auth/login.html" class="btn secondary-btn">Login</a>
+</div></header>
 
+<main>
+<section class="hero"><div class="wrap">
+  <div>
+    <span class="pill"><b></b>1,200+ roles added this week</span>
+    <h1>Find the job that fits where you’re headed.</h1>
+    <p class="lead">Search verified openings, build a resume that gets noticed, and message recruiters directly, all in one place.</p>
+    <form class="search" id="search" role="search">
+      <div class="field"><label for="q">Job title or skill</label><input id="q" type="search" placeholder="VLSI, Node.js, data analyst"></div>
+      <div class="field"><label for="loc">Location</label><input id="loc" type="search" placeholder="Bengaluru, Remote"></div>
+      <button class="btn primary lg" type="submit">Search jobs</button>
+    </form>
+    <div class="tags"><span>Popular:</span>
+      <button type="button" data-q="VLSI">VLSI</button><button type="button" data-q="Embedded">Embedded</button>
+      <button type="button" data-q="Remote">Remote</button><button type="button" data-q="Intern">Internships</button>
     </div>
   </div>
-</section>
-<section class="features">
-
-  <div class="section-title">
-    <h2>Platform Features</h2>
-    <p>Everything you need to grow professionally</p>
+  <div class="stack" aria-hidden="true">
+<article class="job" data-cat="eng">
+  <div class="job-top"><div class="co" style="background:#6d70f5">N</div>
+    <div><h3>VLSI Design Intern</h3><div class="sub">Nexora Semiconductors · Bengaluru · Hybrid</div></div><span class="match">94% match</span></div>
+  <div class="chips"><span>Verilog</span><span>RTL</span><span>Cadence</span><span>Internship</span></div>
+  <div class="job-foot"><span class="pay">₹25–35K <small>/month</small></span><button class="save">Save job</button></div>
+</article>
+<article class="job" data-cat="eng">
+  <div class="job-top"><div class="co" style="background:#0ea5a4">K</div>
+    <div><h3>Embedded Firmware Engineer</h3><div class="sub">Kestrel Labs · Hyderabad · On-site</div></div><span class="match">88% match</span></div>
+  <div class="chips"><span>C</span><span>RTOS</span><span>ARM</span><span>Full-time</span></div>
+  <div class="job-foot"><span class="pay">₹8–14 <small>LPA</small></span><button class="save">Save job</button></div>
+</article>
+<article class="job" data-cat="eng">
+  <div class="job-top"><div class="co" style="background:#db2777">B</div>
+    <div><h3>Frontend Developer</h3><div class="sub">Brightpath · Remote · India</div></div><span class="match">81% match</span></div>
+  <div class="chips"><span>HTML/CSS</span><span>React</span><span>UI</span><span>Full-time</span></div>
+  <div class="job-foot"><span class="pay">₹10–18 <small>LPA</small></span><button class="save">Save job</button></div>
+</article>
   </div>
+</div></section>
 
-  <div class="feature-grid">
+<div class="trust"><div class="wrap">
+  <span class="lbl">Hiring teams on ProConnect</span>
+  <span>Nexora</span><span>Kestrel</span><span>Brightpath</span><span>Orchard</span><span>Stackyard</span>
+</div></div>
 
-    <div class="card">
-      <div class="card-icon">🚀</div>
-      <h3>AI Resume Builder</h3>
-      <p>Create modern professional resumes with intelligent suggestions.</p>
-    </div>
-
-    <div class="card">
-      <div class="card-icon">💼</div><h3>Job Management</h3>
-      <p> Apply, track, and manage job applications easily.</p>
-    </div>
-
-    <div class="card"><div class="card-icon">📊</div><h3>Analytics Dashboard</h3>
-      <p>Visualize recruitment performance using interactive charts.</p>
-    </div>
-    <div class="card"><div class="card-icon">💬</div><h3>Real-Time Messaging</h3>
-      <p> Connect instantly using live notifications and messaging.</p>
+<section id="jobs"><div class="wrap">
+  <div class="head">
+    <div><h2>Latest openings, matched to your skills</h2><p>Every listing shows pay and a match score before you apply.</p></div>
+    <div class="filters" role="group" aria-label="Filter jobs">
+      <button aria-pressed="true" data-f="all">All</button><button aria-pressed="false" data-f="eng">Engineering</button>
+      <button aria-pressed="false" data-f="data">Data</button><button aria-pressed="false" data-f="intern">Internships</button>
     </div>
   </div>
-</section>
-<section class="stats">
-  <div class="stats-grid">
-    <div class="stat-card"><h2>10K+</h2><p>Active Users</p></div>
-    <div class="stat-card"><h2>5K+</h2><p>Job Applications</p></div>
-    <div class="stat-card"><h2>1K+</h2><p>Recruiters</p></div>
-    <div class="stat-card"><h2>99%</h2><p>User Satisfaction</p> </div>
+  <div class="grid" id="grid">
+<article class="job" data-cat="eng">
+  <div class="job-top"><div class="co" style="background:#6d70f5">N</div>
+    <div><h3>VLSI Design Intern</h3><div class="sub">Nexora Semiconductors · Bengaluru · Hybrid</div></div><span class="match">94% match</span></div>
+  <div class="chips"><span>Verilog</span><span>RTL</span><span>Cadence</span><span>Internship</span></div>
+  <div class="job-foot"><span class="pay">₹25–35K <small>/month</small></span><button class="save">Save job</button></div>
+</article>
+<article class="job" data-cat="eng">
+  <div class="job-top"><div class="co" style="background:#0ea5a4">K</div>
+    <div><h3>Embedded Firmware Engineer</h3><div class="sub">Kestrel Labs · Hyderabad · On-site</div></div><span class="match">88% match</span></div>
+  <div class="chips"><span>C</span><span>RTOS</span><span>ARM</span><span>Full-time</span></div>
+  <div class="job-foot"><span class="pay">₹8–14 <small>LPA</small></span><button class="save">Save job</button></div>
+</article>
+<article class="job" data-cat="eng">
+  <div class="job-top"><div class="co" style="background:#db2777">B</div>
+    <div><h3>Frontend Developer</h3><div class="sub">Brightpath · Remote · India</div></div><span class="match">81% match</span></div>
+  <div class="chips"><span>HTML/CSS</span><span>React</span><span>UI</span><span>Full-time</span></div>
+  <div class="job-foot"><span class="pay">₹10–18 <small>LPA</small></span><button class="save">Save job</button></div>
+</article>
+<article class="job" data-cat="data">
+  <div class="job-top"><div class="co" style="background:#d97706">O</div>
+    <div><h3>Data Analyst</h3><div class="sub">Orchard Analytics · Pune · Hybrid</div></div><span class="match">76% match</span></div>
+  <div class="chips"><span>SQL</span><span>Python</span><span>Tableau</span><span>Full-time</span></div>
+  <div class="job-foot"><span class="pay">₹6–10 <small>LPA</small></span><button class="save">Save job</button></div>
+</article>
+<article class="job" data-cat="intern">
+  <div class="job-top"><div class="co" style="background:#7c3aed">Q</div>
+    <div><h3>Physics Research Assistant</h3><div class="sub">Quantica Institute · Mysuru · On-site</div></div><span class="match">72% match</span></div>
+  <div class="chips"><span>Optics</span><span>MATLAB</span><span>Lab work</span><span>Internship</span></div>
+  <div class="job-foot"><span class="pay">₹20–28K <small>/month</small></span><button class="save">Save job</button></div>
+</article>
+<article class="job" data-cat="eng">
+  <div class="job-top"><div class="co" style="background:#2563eb">S</div>
+    <div><h3>Backend Engineer, Node.js</h3><div class="sub">Stackyard · Remote · India</div></div><span class="match">79% match</span></div>
+  <div class="chips"><span>Node.js</span><span>MongoDB</span><span>APIs</span><span>Full-time</span></div>
+  <div class="job-foot"><span class="pay">₹12–20 <small>LPA</small></span><button class="save">Save job</button></div>
+</article>
   </div>
-</section>
-<footer>© 2026 ProConnect • Professional Career Platform</footer>
+  <div class="empty" id="empty">No jobs match that search. Try a broader keyword or clear the location.</div>
+</div></section>
+
+<section id="audience" style="padding-top:0"><div class="wrap split">
+  <div class="panel"><h3>For job seekers</h3><p>Apply faster and always know where you stand.</p>
+    <ul><li>One profile, one-click applications</li><li>Application tracker from applied to offer</li><li>AI suggestions to sharpen your resume</li></ul>
+    <a class="btn primary" href="./auth/register.html">Create seeker account</a></div>
+  <div class="panel alt"><h3>For recruiters</h3><p>Post a role and reach ready candidates today.</p>
+    <ul><li>Post jobs and manage applicants in one pipeline</li><li>Message candidates in real time</li><li>See hiring performance in a live dashboard</li></ul>
+    <a class="btn" href="./auth/register.html">Start hiring</a></div>
+</div></section>
+
+<section id="tools" style="padding-top:0"><div class="wrap">
+  <div class="head"><div><h2>Everything between “apply” and “hired”</h2></div></div>
+  <div class="bento">
+    <div class="tile w3"><div class="ico">📄</div><h3>AI resume builder</h3><p>Pick a template, add your experience, and get wording suggestions per role.</p></div>
+    <div class="tile w3"><div class="ico">📌</div><h3>Application tracker</h3><p>See every application’s status: applied, shortlisted, interview or offer.</p></div>
+    <div class="tile w3"><div class="ico">📊</div><h3>Recruiter analytics</h3><p>Views, applicants and time-to-hire for each posting.</p>
+      <div class="bars" aria-hidden="true"><i style="height:35%"></i><i style="height:55%"></i><i style="height:42%"></i><i style="height:78%"></i><i style="height:64%"></i><i style="height:92%"></i></div></div>
+    <div class="tile w3"><div class="ico">💬</div><h3>Real-time messaging</h3><p>Chat with recruiters and get notified the moment they reply.</p>
+      <div class="msg" aria-hidden="true"><div>Hi, we liked your Verilog project.</div><div class="me">Thanks! Happy to talk this week.</div></div></div>
+  </div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+  <div class="cta"><h2>Your next role starts with a profile.</h2><p>It takes about five minutes to set up and it’s free.</p>
+    <a class="btn primary lg" href="./auth/register.html">Create your account</a></div>
+</div></section>
+</main>
+
+<footer><div class="wrap"><span>© 2026 ProConnect</span><span>Sample listings shown for demonstration.</span></div></footer>
+
 <script>
-
-const words = [
-  "Smart Careers 🚀",
-  "Professional Networks 💼",
-  "Your Future 🌟"
-];
-
-let i = 0;
-let j = 0;
-let current = "";
-let deleting = false;
-
-function typeEffect(){
-
-  const typing = document.querySelector(".typing");
-
-  if(!deleting && j <= words[i].length){
-    current = words[i].substring(0,j++);
-  }
-
-  if(deleting && j >= 0){
-    current = words[i].substring(0,j--);
-  }
-
-  typing.textContent = current;
-
-  if(j === words[i].length){
-    deleting = true;
-    setTimeout(typeEffect,1000);
-    return;
-  }
-
-  if(j === 0){
-    deleting = false;
-    i++;
-
-    if(i === words.length){
-      i = 0;
-    }
-  }
-  setTimeout(typeEffect,deleting ? 50 : 100);
-}
-typeEffect();
-const cards = document.querySelectorAll(".card");
-function revealCards(){
-  const trigger = window.innerHeight * 0.85;
-  cards.forEach(card => {
-    const top = card.getBoundingClientRect().top;
-    if(top < trigger){
-      card.classList.add("show");
-    }
+const cards=[...document.querySelectorAll('#grid .job')],empty=document.getElementById('empty');
+const q=document.getElementById('q'),loc=document.getElementById('loc');
+let cat='all';
+function apply(){
+  const k=q.value.trim().toLowerCase(),l=loc.value.trim().toLowerCase();let n=0;
+  cards.forEach(c=>{
+    const t=c.textContent.toLowerCase();
+    const ok=(cat==='all'||c.dataset.cat===cat)&&(!k||t.includes(k))&&(!l||t.includes(l));
+    c.style.display=ok?'':'none';if(ok)n++;
   });
+  empty.style.display=n?'none':'block';
 }
-
-window.addEventListener("scroll", revealCards);
-revealCards();
+document.querySelectorAll('.filters button').forEach(b=>b.addEventListener('click',()=>{
+  cat=b.dataset.f;
+  document.querySelectorAll('.filters button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  apply();
+}));
+document.getElementById('search').addEventListener('submit',e=>{e.preventDefault();apply();document.getElementById('jobs').scrollIntoView();});
+document.querySelectorAll('.tags button').forEach(b=>b.addEventListener('click',()=>{
+  q.value=b.dataset.q;loc.value='';cat='all';
+  document.querySelectorAll('.filters button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f==='all'));
+  apply();document.getElementById('jobs').scrollIntoView();
+}));
+document.querySelectorAll('.save').forEach(b=>b.addEventListener('click',()=>{
+  const s=b.textContent==='Saved';b.textContent=s?'Save job':'Saved';
+}));
 </script>
 </body>
 </html>

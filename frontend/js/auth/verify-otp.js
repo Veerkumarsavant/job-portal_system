@@ -1,196 +1,363 @@
-const API = "/api";
+"use strict";
 
-const inputs = document.querySelectorAll(".otp-input");
-const verifyBtn = document.getElementById("verifyBtn");
-const resendBtn = document.getElementById("resendBtn");
-const timerEl = document.getElementById("timer");
-const msg = document.getElementById("msg");
+document.addEventListener("DOMContentLoaded", () => {
+
+    const API = "/api";
+
+    const inputs = [
+        ...document.querySelectorAll(".otp-input")
+    ];
+
+    const verifyForm = document.getElementById("verifyForm");
+    const verifyBtn = document.getElementById("verifyBtn");
+    const resendBtn = document.getElementById("resendBtn");
+    const timerEl = document.getElementById("timer");
+    const msg = document.getElementById("msg");
+    const emailText = document.getElementById("emailText");
+
+    const params = new URLSearchParams(location.search);
+
+    const email =
+        params.get("email") ||
+        sessionStorage.getItem("pendingVerificationEmail");
+
+    let timeLeft = 30;
+    let timer = null;
+
+    let isVerifying = false;
+    let isResending = false;
 
 
+    if (
+        inputs.length !== 6 ||
+        !verifyForm ||
+        !verifyBtn ||
+        !resendBtn ||
+        !timerEl ||
+        !msg
+    ) {
+        console.error("OTP HTML elements are missing.");
+        return;
+    }
 
-const params = new URLSearchParams(window.location.search);
-const email = params.get("email");
+    if (emailText) {
+        emailText.textContent = email || "";
+    }
 
-if (!email) {
+    if (!email) {
 
-    alert("Email missing");
-    window.location.href = "/auth/register.html";
-} else if (inputs.length === 0) {
-    console.error(
-        "No OTP inputs found. Add class='otp-input' to your OTP input elements in verify-otp.html."
-    );
-} else {
+        showMessage(
+            "Email missing. Please register again.",
+            "error"
+        );
+
+        verifyBtn.disabled = true;
+        resendBtn.disabled = true;
+
+        return;
+    }
+
     inputs[0].focus();
-}
 
 
-inputs.forEach((input, index) => {
-
-  input.addEventListener("input", (e) => {
-
-    if (e.target.value && index < inputs.length - 1) {
-      inputs[index + 1].focus();
+    function showMessage(text, type) {
+        msg.textContent = text;
+        msg.className = type;
     }
 
-  });
 
-  input.addEventListener("keydown", (e) => {
 
-    if (e.key === "Backspace" && !input.value && index > 0) {
-      inputs[index - 1].focus();
+    function getOTP() {
+        return inputs.map(input => input.value).join("");
     }
 
-  });
-
-});
 
 
-inputs[0].addEventListener("paste", (e) => {
+    inputs.forEach((input, index) => {
 
-  const paste = e.clipboardData.getData("text").trim();
+        input.addEventListener("input", () => {
 
-  if (paste.length === 6) {
-    inputs.forEach((input, i) => {
-      input.value = paste[i];
+            input.value = input.value
+                .replace(/\D/g, "")
+                .slice(-1);
+
+            if (input.value && index < inputs.length - 1) {
+                inputs[index + 1].focus();
+            }
+
+        });
+
+
+        input.addEventListener("keydown", event => {
+
+            if (
+                event.key === "Backspace" &&
+                !input.value &&
+                index > 0
+            ) {
+                inputs[index - 1].focus();
+            }
+
+            if (event.key === "ArrowLeft" && index > 0) {
+                inputs[index - 1].focus();
+            }
+
+            if (
+                event.key === "ArrowRight" &&
+                index < inputs.length - 1
+            ) {
+                inputs[index + 1].focus();
+            }
+
+        });
+
+
+        input.addEventListener("paste", event => {
+
+            event.preventDefault();
+
+            const pasted = event.clipboardData
+                .getData("text")
+                .replace(/\D/g, "")
+                .slice(0, 6);
+
+            if (!pasted) return;
+
+            inputs.forEach((box, i) => {
+                box.value = pasted[i] || "";
+            });
+
+            inputs[Math.min(pasted.length, 5)].focus();
+
+        });
+
     });
-  }
-
-});
 
 
-function getOTP() {
-  return Array.from(inputs).map(i => i.value).join("");
-}
+    async function readResponse(response) {
+
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok) {
+            throw new Error(
+                data?.message || `Request failed (${response.status})`
+            );
+        }
+
+        if (!data) {
+            throw new Error("Invalid server response.");
+        }
+
+        return data;
+    }
 
 
-verifyBtn.addEventListener("click", async () => {
+    function redirectByRole(user) {
 
-  const otp = getOTP();
+        const role = String(user?.role || "user")
+            .toLowerCase()
+            .trim();
 
-  if (otp.length !== 6) {
-    msg.className = "error";
-    msg.innerText = "Enter complete OTP";
-    return;
-  }
+        const routes = {
+            admin: "/admin/dashboard.html",
+            recruiter: "/recruiter/dashboard.html",
+            user: "/pages/feed.html"
+        };
 
-  verifyBtn.innerText = "Verifying...";
-  verifyBtn.disabled = true;
+        location.replace(routes[role] || routes.user);
+    }
 
-  try {
 
-    const res = await fetch(`${API}/auth/verify-otp`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, otp })
+    verifyForm.addEventListener("submit", async event => {
+
+        event.preventDefault();
+
+        if (isVerifying) return;
+
+        const otp = getOTP();
+
+        if (!/^\d{6}$/.test(otp)) {
+
+            showMessage(
+                "Enter the complete six-digit OTP.",
+                "error"
+            );
+
+            return;
+        }
+
+        isVerifying = true;
+
+        verifyBtn.disabled = true;
+        verifyBtn.textContent = "Verifying...";
+
+        try {
+
+            const response = await fetch(
+                `${API}/auth/verify-otp`,
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    credentials: "include",
+
+                    body: JSON.stringify({
+                        email,
+                        otp
+                    })
+                }
+            );
+
+            const data = await readResponse(response);
+
+            if (data.accessToken) {
+                localStorage.setItem(
+                    "accessToken",
+                    data.accessToken
+                );
+            }
+
+            if (data.user) {
+                localStorage.setItem(
+                    "user",
+                    JSON.stringify(data.user)
+                );
+            }
+
+            sessionStorage.removeItem(
+                "pendingVerificationEmail"
+            );
+
+            showMessage(
+                "Email verified successfully!",
+                "success"
+            );
+
+            setTimeout(() => {
+
+                if (data.accessToken && data.user) {
+                    redirectByRole(data.user);
+                } else {
+                    location.replace("/auth/login.html");
+                }
+
+            }, 1000);
+
+        } catch (error) {
+
+            console.error("OTP verification error:", error);
+
+            showMessage(error.message, "error");
+
+            isVerifying = false;
+
+            verifyBtn.disabled = false;
+            verifyBtn.textContent = "Verify Email";
+
+        }
+
     });
 
-    const data = await res.json();
 
-    if (!res.ok) throw new Error(data.message);
+    function startResendTimer() {
 
-    msg.className = "success";
-    msg.innerText = "Verified successfully";
-
-    setTimeout(() => {
-      window.location.href = "/auth/login.html";
-    }, 1200);
-
-  } catch (err) {
-
-    msg.className = "error";
-    msg.innerText = err.message;
-
-  } finally {
-    verifyBtn.innerText = "Verify";
-    verifyBtn.disabled = false;
-  }
-
-});
-
-
-let timeLeft = 30;
-let timer;
-
-function startResendTimer() {
-clearInterval(timer);
-resendBtn.disabled = true;
-timerEl.innerText = `Resend in ${timeLeft}s`;
-
-timer = setInterval(() => {
-    timeLeft--;
-
-    timerEl.innerText = `Resend in ${timeLeft}s`;
-
-    if (timeLeft <= 0) {
         clearInterval(timer);
-        resendBtn.disabled = false;
-        timerEl.innerText = "You can resend OTP";
+
+        timeLeft = 30;
+
+        resendBtn.disabled = true;
+
+        timerEl.textContent = `Resend in ${timeLeft}s`;
+
+        timer = setInterval(() => {
+
+            timeLeft--;
+
+            if (timeLeft <= 0) {
+
+                clearInterval(timer);
+                timer = null;
+
+                resendBtn.disabled = false;
+
+                timerEl.textContent =
+                    "You can resend OTP";
+
+                return;
+            }
+
+            timerEl.textContent =
+                `Resend in ${timeLeft}s`;
+
+        }, 1000);
+
     }
-}, 1000);
-
-}
-
-startResendTimer();
-
-resendBtn.addEventListener("click", async () => {
-resendBtn.disabled = true;
-timerEl.innerText = "Sending...";
 
 
-try {
-    const res = await fetch(`${API}/auth/resend-otp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email })
+
+
+    resendBtn.addEventListener("click", async () => {
+
+        if (isResending) return;
+
+        isResending = true;
+
+        resendBtn.disabled = true;
+        resendBtn.textContent = "Sending...";
+
+        try {
+
+            const response = await fetch(
+                `${API}/auth/resend-otp`,
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    credentials: "include",
+
+                    body: JSON.stringify({ email })
+                }
+            );
+
+            const data = await readResponse(response);
+
+            showMessage(
+                data.message || "New OTP sent successfully.",
+                "success"
+            );
+
+            startResendTimer();
+
+        } catch (error) {
+
+            console.error("Resend OTP error:", error);
+
+            showMessage(error.message, "error");
+
+            resendBtn.disabled = false;
+
+            timerEl.textContent =
+                "You can try resending OTP.";
+
+        } finally {
+
+            isResending = false;
+            resendBtn.textContent = "Resend OTP";
+
+        }
 
     });
 
-    const data = await res.json();
 
-    if (!res.ok) {
-        throw new Error(data.message || "Failed to resend OTP");
-    }
 
-    msg.className = "success";
-    msg.innerText = "New OTP sent successfully";
-
-    timeLeft = 30;
     startResendTimer();
 
-} catch (err) {
-    msg.className = "error";
-    msg.innerText = err.message;
-    resendBtn.disabled = false;
-    timerEl.innerText = "You can try resending OTP";
-}
-
-
+    console.log("✅ ProConnect OTP verification initialized");
 
 });
-
-
-/*================================================*/
-
-
-
-/*const form = document.getElementById("otpForm");
-
-form.addEventListener("submit", async (e) => {
-  e.preventDefault();
-
-  const otp = document.getElementById("otp").value;
-
-  const res = await fetch("/api/auth/verify-otp", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ otp })
-  });
-
-  const data = await res.json();
-
-  if (res.ok) {
-    window.location.href = "/auth/reset-password.html";
-  } else {
-    document.getElementById("message").innerText = data.message;
-  }
-});*/

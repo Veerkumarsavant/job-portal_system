@@ -1,38 +1,45 @@
 const { Resend } = require("resend");
-const resend = new Resend(process.env.RESEND_API_KEY);
+
+if (!process.env.RESEND_API_KEY) {
+    console.error("❌ RESEND_API_KEY is missing");
+}
+
+const resend = new Resend(
+    process.env.RESEND_API_KEY
+);
 
 exports.sendEmail = async ({ to, subject, html }) => {
     try {
         if (!process.env.RESEND_API_KEY) {
-            throw new Error("RESEND_API_KEY is missing from .env");
+            throw new Error("RESEND_API_KEY is missing");
         }
 
         if (!process.env.EMAIL_FROM) {
-            console.warn(
-                "EMAIL_FROM is missing. Using Resend's onboarding sender."
-            );
+            throw new Error("EMAIL_FROM is missing");
         }
 
         const result = await resend.emails.send({
-            from: process.env.EMAIL_FROM || "ProConnect <onboarding@resend.dev>",
+            from: process.env.EMAIL_FROM,
             to,
             subject,
             html
         });
 
         if (result.error) {
-            console.error("Resend API error:", result.error);
+            console.error("RESEND ERROR:", result.error);
+
             throw new Error(
-                result.error.message || "Resend failed to send the email"
+                result.error.message || "Email delivery failed"
             );
         }
 
-        console.log("Email accepted by Resend:", result.data?.id);
+        console.log("✅ Email accepted:", result.data?.id);
 
         return result.data;
 
     } catch (error) {
-        console.error("Email sending failed:", error.message);
+        console.error("❌ EMAIL SERVICE ERROR:", error);
+
         throw error;
     }
 };

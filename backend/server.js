@@ -2,6 +2,7 @@ const path = require("path");
 const fs = require("fs");
 const envPath = path.join(__dirname, ".env");
 require("dotenv").config({ path: envPath });
+const cookieParser = require("cookie-parser");
 const http = require("http");
 const mongoose = require("mongoose");
 const express = require("express");
@@ -31,6 +32,9 @@ const analyticsRoutes = require("./routes/analyticsRoutes");
 const app = express();
 app.set("trust proxy", 1);
 
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(compression());
+
 const allowedOrigins = [
     "http://localhost:5500",
     "http://127.0.0.1:5500",
@@ -50,6 +54,12 @@ if (process.env.RENDER_EXTERNAL_URL) {
         process.env.RENDER_EXTERNAL_URL.replace(/\/$/, "")
     );
 }
+
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ limit: "10mb", extended: true }));
+
+// Parse cookies before authentication routes
+app.use(cookieParser());
 
 app.use(
   cors({

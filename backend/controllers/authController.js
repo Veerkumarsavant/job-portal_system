@@ -1,85 +1,149 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
+const generateResetToken = require("../utils/generateResetToken");
 const User = require("../models/User");
 const { sendOTPEmail,
   sendPasswordResetEmail
 } = require("../services/emailService");
 
-const generateResetToken = require("../utils/generateResetToken");
-const { generateAccessToken } = require("../utils/generateToken");
+const {
+    generateAccessToken,
+    generateRefreshToken
+} = require("../utils/generateToken");
 const { verify2FA } = require("../utils/2fa");
 
-const register = async (req, res) => {
-try {
-const { name, email, password, role } = req.body;
-    if (!name || !email || !password) {
-        return res.status(400).json({
-            message: "Name, email, and password are required."
-        });
-    }
-
-    const strongPassword =
-        password.length >= 8 &&
-        /[A-Z]/.test(password) &&
-        /[a-z]/.test(password) &&
-        /[0-9]/.test(password) &&
-        /[^A-Za-z0-9]/.test(password);
-
-    if (!strongPassword) {
-        return res.status(400).json({
-            message:
-                "Password must be at least 8 characters and contain uppercase, lowercase, number, and special character."
-        });
-    }
-
-    const normalizedEmail = email.trim().toLowerCase();
-    const otp = crypto.randomInt(100000, 1000000).toString();
-    const otpExpires = new Date(Date.now() + 10 * 60 * 1000);
-
-    let user = await User.findOne({ email: normalizedEmail });
-
-    if (user && user.isVerified) {
-        return res.status(409).json({
-            message: "Email already exists. Please log in."
-        });
-    }
-
-    if (user) {
-        user.name = name;
-        user.password = password;
-        user.role = role || user.role || "user";
-        user.emailOTP = otp;
-        user.otpExpires = otpExpires;
-
-        await user.save();
-    } else {
-        user = await User.create({
-            name,
-            email: normalizedEmail,
-            password,
-            role: role || "user",
-            emailOTP: otp,
-            otpExpires,
-            isVerified: false
-        });
-    }
-
-    await sendOTPEmail(normalizedEmail, otp);
-
-    return res.status(200).json({
-        message: "Registration saved. Check your email for the OTP."
-    });
-
-} catch (err) {
-    console.error("❌ Register error:", err);
-
-    return res.status(500).json({
-        message: "Registration failed. Please check the server logs."
-    });
+function hashToken(token) {
+    return crypto
+        .createHash("sha256")
+        .update(token)
+        .digest("hex");
 }
 
+async function issueTokens(user, res) {
+    const accessToken = await issueTokens(user, res);
+    const refreshToken = generateRefreshToken(user);
 
+    // Store hashed refresh token
+    user.refreshToken = hashToken(refreshToken);
+
+    await user.save();
+
+    // HTTP-only refresh token cookie
+    res.cookie("refreshToken", refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+        path: "/api/auth"
+    });
+
+    return accessToken;
+}
+
+const register = async (req, res) => {
+    try {
+        const { name, email, password, role } = req.body;
+
+        if (!name || !email || !password) {
+            return res.status(400).json({
+                message: "Name, email, and password are required."
+            });
+        }
+
+        const strongPassword =
+            password.length >= 8 &&
+            /[A-Z]/.test(password) &&
+            /[a-z]/.test(password) &&
+            /[0-9]/.test(password) &&
+            /[^A-Za-z0-9]/.test(password);
+
+        if (!strongPassword) {
+            return res.status(400).json({
+                message: "Password must contain uppercase, lowercase, number, special character and at least 8 characters."
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+
+        const allowedRoles = ["user", "recruiter"];
+
+        const selectedRole = role || "user";
+
+        if (!allowedRoles.includes(selectedRole)) {
+            return res.status(400).json({
+                message: "Invalid account type."
+            });
+        }
+
+        let user = await User.findOne({
+            email: normalizedEmail
+        });
+
+        if (user && user.isVerified) {
+            return res.status(409).json({
+                message: "Email already exists. Please log in."
+            });
+        }
+
+        const otp = crypto.randomInt(100000, 1000000).toString();
+
+        const otpExpires = new Date(
+            Date.now() + 10 * 60 * 1000
+        );
+
+        try {
+            if (user) {
+                user.name = name;
+                user.password = password;
+                user.role = selectedRole;
+                user.emailOTP = otp;
+                user.otpExpires = otpExpires;
+
+                await user.save();
+
+            } else {
+                user = await User.create({
+                    name,
+                    email: normalizedEmail,
+                    password,
+                    role: selectedRole,
+                    emailOTP: otp,
+                    otpExpires,
+                    isVerified: false
+                });
+            }
+
+        } catch (dbError) {
+            console.error("REGISTRATION DATABASE ERROR:", dbError);
+
+            return res.status(500).json({
+                message: "Unable to create account. Please check database validation."
+            });
+        }
+
+        try {
+            await sendOTPEmail(normalizedEmail, otp);
+
+        } catch (emailError) {
+            console.error("REGISTRATION EMAIL ERROR:", emailError);
+
+            return res.status(503).json({
+                message: "Account saved, but OTP email delivery failed. Please try resending OTP."
+            });
+        }
+
+        return res.status(201).json({
+            message: "Registration successful. Check your email for the OTP."
+        });
+
+    } catch (err) {
+        console.error("REGISTRATION CONTROLLER ERROR:", err);
+
+        return res.status(500).json({
+            message: "Registration failed due to a server error."
+        });
+    }
 };
 
 const verifyEmailOTP = async (req, res) => {
@@ -113,7 +177,7 @@ const verifyEmailOTP = async (req, res) => {
 
         await user.save();
 
-        const accessToken = generateAccessToken(user);
+        const accessToken = await issueTokens(user, res);
 
         return res.status(200).json({
             message: "Email verified successfully.",
@@ -215,7 +279,7 @@ if (!isPasswordValid) {
             });
         }
 
-        const accessToken = generateAccessToken(user);
+        const accessToken = await issueTokens(user, res);
 
         return res.status(200).json({
             message: "Login successful",
