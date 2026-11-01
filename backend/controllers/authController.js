@@ -21,15 +21,19 @@ function hashToken(token) {
 }
 
 async function issueTokens(user, res) {
-    const accessToken = await issueTokens(user, res);
+
+    // Generate access token
+    const accessToken = generateAccessToken(user);
+
+    // Generate refresh token
     const refreshToken = generateRefreshToken(user);
 
-    // Store hashed refresh token
+    // Store hashed refresh token in database
     user.refreshToken = hashToken(refreshToken);
 
     await user.save();
 
-    // HTTP-only refresh token cookie
+    // Set HTTP-only refresh token cookie
     res.cookie("refreshToken", refreshToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
