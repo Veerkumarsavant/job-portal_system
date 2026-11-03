@@ -104,15 +104,20 @@ app.get("/api/health", (req, res) => {
 
 app.use(errorHandler);
 const server = http.createServer(app);
+
 const io = new Server(server, {
-  cors: {
-    origin: allowedOrigins,
-    methods: ["GET", "POST"],
-    credentials: true
-  }
+    cors: {
+        origin: allowedOrigins,
+        methods: ["GET", "POST"],
+        credentials: true
+    },
+    transports: ["websocket", "polling"],
+    pingTimeout: 60000,
+    pingInterval: 25000
 });
 
 notificationSocket(io);
+
 app.set("io", io);
 
 

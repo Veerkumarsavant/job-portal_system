@@ -1,8 +1,4 @@
-/* feed.js
-   Load with: <script src="/js/feed.js" type="module"></script>
-   Module scripts are deferred and run before DOMContentLoaded, so the DOM is
-   ready, nothing leaks onto window, and the inline onclick="openImage()" is gone.
-   (socket.io.js still loads first, so the `io` global exists.) */
+
 
 const TOKEN_KEY = "accessToken";
 const DEFAULT_AVATAR = "/images/default-avatar.png";
@@ -246,16 +242,24 @@ async function publishPost() {
 /* ---------------- feed ---------------- */
 
 function buildErrorState(onRetry) {
-  return h("div", { class: "empty-state" },
-    h("p", {}, "Couldn't load your feed."),
-    h("button", { type: "button", class: "btn btn--primary btn--sm", onclick: null }, "Retry"),
-  ).appendChild(document.createTextNode("")) && (() => {
     const box = h("div", { class: "empty-state" });
-    const btn = h("button", { type: "button", class: "btn btn--primary btn--sm" }, "Retry");
+
+    const message = h("p", {}, "Couldn't load your feed.");
+
+    const btn = h(
+        "button",
+        {
+            type: "button",
+            class: "btn btn--primary btn--sm"
+        },
+        "Retry"
+    );
+
     btn.addEventListener("click", onRetry);
-    box.append(h("p", {}, "Couldn't load your feed."), btn);
+
+    box.append(message, btn);
+
     return box;
-  })();
 }
 
 async function loadFeed() {
@@ -382,39 +386,63 @@ function openImage(src) {
   overlay.focus();
 }
 
-/* ---------------- realtime ---------------- */
-
 function connectSocket() {
-  if (!localStorage.getItem(TOKEN_KEY)) return;
 
-  if (state.socket) {
-    state.socket.removeAllListeners();
-    state.socket.disconnect();
-  }
+    if (!localStorage.getItem(TOKEN_KEY)) {
+        return;
+    }
 
-  const socket = io({
-    // A function is re-run on every (re)connect, so a refreshed token is picked up.
-    auth: (cb) => cb({ token: localStorage.getItem(TOKEN_KEY) }),
-    reconnectionDelay: 1000,
-    reconnectionDelayMax: 10000,                     // exponential backoff, retries forever
-  });
-  state.socket = socket;
+    if (state.socket) {
+        state.socket.removeAllListeners();
+        state.socket.disconnect();
+    }
 
-  socket.on("connect_error", (err) => {
-    console.error("Socket connection failed:", err.message);
-    // If the server's auth middleware rejected us, socket.io will NOT retry on its own.
-    if (!socket.active) redirectToLogin();
-  });
+    if (typeof window.io !== "function") {
+        console.error("Socket.IO client library not loaded.");
+        return;
+    }
 
-  socket.on("newPost", (post) => {
-    renderPost(post, { prepend: true });
-    updateEmptyState();
-  });
+    const socket = window.io(window.location.origin, {
 
-  socket.on("notification", (data) => {
-    showNotification(data.message);
-    setBadge(++state.unread);
-  });
+        auth: (cb) => {
+            cb({
+                token: localStorage.getItem(TOKEN_KEY)
+            });
+        },
 
-  socket.on("postReactionUpdate", applyReactionUpdate);
+        transports: ["websocket", "polling"],
+
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 10000,
+
+        timeout: 20000
+    });
+
+    state.socket = socket;
+
+    socket.on("connect", () => {
+        console.log("Socket connected:", socket.id);
+    });
+
+    socket.on("connect_error", (err) => {
+        console.error("Socket connection error:", err.message);
+    });
+
+    socket.on("disconnect", (reason) => {
+        console.warn("Socket disconnected:", reason);
+    });
+
+    socket.on("newPost", (post) => {
+        renderPost(post, { prepend: true });
+        updateEmptyState();
+    });
+
+    socket.on("notification", (data) => {
+        showNotification(data.message);
+        setBadge(++state.unread);
+    });
+
+    socket.on("postReactionUpdate", applyReactionUpdate);
 }

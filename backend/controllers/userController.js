@@ -139,7 +139,7 @@ const trackProfileView = async (req, res) => {
       const io = req.app.get("io");
 
       if (io && viewer) {
-        io.to(`profile_${profileId}`).emit("newVisitor", {
+        io.to(profileId).emit("newVisitor", {
           name: viewer.name,
           headline: viewer.headline
         });
@@ -223,19 +223,37 @@ const updateProfile = async (req,res)=>{
 
 const uploadCover = async (req, res) => {
   try {
+    if (!req.file) {
+      return res.status(400).json({
+        message: "No cover image uploaded"
+      });
+    }
+
     const user = await User.findById(req.user.id);
 
     if (!user) {
-      return res.status(404).json({ message: "User not found" });
+      return res.status(404).json({
+        message: "User not found"
+      });
     }
 
-    user.cover = `covers/${req.file.filename}`;
+    const coverPath = `/uploads/covers/${req.file.filename}`;
+
+    user.cover = coverPath;
     await user.save();
 
-    res.json({ cover: user.cover });
+    res.status(200).json({
+      message: "Cover image uploaded successfully",
+      cover: coverPath
+    });
 
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error("Cover upload error:", err);
+
+    res.status(500).json({
+      message: "Failed to upload cover image",
+      error: err.message
+    });
   }
 };
 

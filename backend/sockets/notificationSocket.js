@@ -8,11 +8,29 @@ module.exports = (io) => {
             if (!token) {
                 return next(new Error("Authentication token missing"));
             }
-            const decoded = jwt.verify(token,process.env.JWT_ACCESS_SECRET);
+
+            if (!process.env.JWT_ACCESS_SECRET) {
+                console.error("JWT_ACCESS_SECRET is missing");
+                return next(new Error("Authentication configuration error"));
+            }
+
+            const decoded = jwt.verify(
+                token,
+                process.env.JWT_ACCESS_SECRET
+            );
+
             if (decoded.type !== "access") {
                 return next(new Error("Invalid access token"));
             }
-            const user = await User.findById(decoded.id).select("_id name email role isVerified");
+
+            const userId = decoded.id || decoded.userId;
+
+            if (!userId) {
+                return next(new Error("Invalid token payload"));
+            }
+
+            const user = await User.findById(userId).select("_id name email role isVerified");
+
             if (!user || !user.isVerified) {
                 return next(new Error("User not authorized"));
             }
@@ -20,8 +38,7 @@ module.exports = (io) => {
             socket.user = user;
             next();
         } catch (err) {
-
-            console.error("Socket authentication failed:", err.message);
+            console.error("Socket authentication failed:",err.message);
             next(new Error("Authentication failed"));
         }
 
@@ -32,15 +49,15 @@ module.exports = (io) => {
         console.log("🟢 Socket connected:", userId);
         socket.join(userId);
         socket.on("notification:delivered", (id) => {
-            console.log("Notification delivered:", id);
+            console.log("Notification delivered:",id,"User:",userId);
         });
 
         socket.on("notification:read", (id) => {
-            console.log("Notification read:", id);
+            console.log("Notification read:",id,"User:",userId );
         });
 
         socket.on("disconnect", (reason) => {
-            console.log("🔴 Socket disconnected:",userId,reason);
+            console.log("🔴 Socket disconnected:",userId, reason);
         });
 
     });

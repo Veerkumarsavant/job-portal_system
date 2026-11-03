@@ -21,19 +21,10 @@ function hashToken(token) {
 }
 
 async function issueTokens(user, res) {
-
-    // Generate access token
-    const accessToken = generateAccessToken(user);
-
-    // Generate refresh token
+    const accessToken = await issueTokens(user, res);
     const refreshToken = generateRefreshToken(user);
-
-    // Store hashed refresh token in database
     user.refreshToken = hashToken(refreshToken);
-
     await user.save();
-
-    // Set HTTP-only refresh token cookie
     res.cookie("refreshToken", refreshToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
@@ -337,7 +328,7 @@ const verify2FALogin = async (req, res) => {
             });
         }
 
-        const accessToken = generateAccessToken(user);
+        const accessToken = await issueTokens(user, res);
 
         return res.status(200).json({
             message: "Login successful",

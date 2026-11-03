@@ -2,7 +2,6 @@ const express = require("express");
 const router = express.Router();
 const { protect } = require("../middleware/authMiddleware");
 const { avatarUpload, resumeUpload ,coverUpload } = require("../middleware/upload");
-const User = require("../models/User");
 const {
   trackProfileView,
   getMe,
@@ -54,32 +53,7 @@ router.post("/resume",protect,
   uploadResume
 );
 router.post("/upload-avatar",protect,avatarUpload.single("avatar"),uploadAvatar);
-
-router.post("/cover",protect,coverUpload.single("cover"),
-  async (req, res) => {
-    try {
-      if (!req.file) {
-        return res.status(400).json({ message: "No file uploaded" });
-      }
-
-      const user = await User.findById(req.user.id);
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
-      }
-
-      const coverPath = `/uploads/covers/${req.file.filename}`;
-
-      user.cover = coverPath;
-      await user.save();
-
-      res.json({ cover: coverPath });
-
-    } catch (err) {
-      console.error("Cover upload error:", err);
-      res.status(500).json({ message: err.message });
-    }
-  }
-);
+router.post("/cover",protect,coverUpload.single("cover"),uploadCover);
 router.get("/:id", protect, getUser);
 router.put("/education/:index",protect,updateEducation);
 router.delete("/education/:index",protect,deleteEducation);
