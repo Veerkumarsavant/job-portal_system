@@ -18,16 +18,17 @@ const notificationSchema = new mongoose.Schema(
       type: String,
       required: true,
       enum: [
-        "post_like",
-        "post_comment",
-        "connection_request",
-        "connection_accepted",
-        "job_application",
-        "job_post",
-        "message",
-        "system",
-        "profile_view"
-      ],
+  "post_like",
+  "post_comment",
+  "connection_request",
+  "connection_accepted",
+  "follow",
+  "profile_view",
+  "job_application",
+  "job_post",
+  "message",
+  "system"
+],
       index: true
     },
     message: {

@@ -18,7 +18,8 @@ const userSchema = new mongoose.Schema({
   type:String,
   required:function(){
     return !this.googleId;
-  }
+  },
+  minlength:8
  },
 
  googleId:{

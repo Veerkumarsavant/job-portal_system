@@ -1,5 +1,5 @@
 const path = require("path");
-const fs = require("fs");
+//const fs = require("fs");
 const envPath = path.join(__dirname, ".env");
 require("dotenv").config({ path: envPath });
 const cookieParser = require("cookie-parser");
@@ -32,9 +32,6 @@ const analyticsRoutes = require("./routes/analyticsRoutes");
 const app = express();
 app.set("trust proxy", 1);
 
-app.use(helmet({ contentSecurityPolicy: false }));
-app.use(compression());
-
 const allowedOrigins = [
     "http://localhost:5500",
     "http://127.0.0.1:5500",
@@ -44,23 +41,26 @@ const allowedOrigins = [
 ];
 
 if (process.env.FRONTEND_URL) {
-    allowedOrigins.push(
-        process.env.FRONTEND_URL.replace(/\/$/, "")
-    );
+    const frontendOrigin = process.env.FRONTEND_URL.replace(/\/$/, "");
+
+    if (!allowedOrigins.includes(frontendOrigin)) {
+        allowedOrigins.push(frontendOrigin);
+    }
 }
 
-if (process.env.RENDER_EXTERNAL_URL) {
-    allowedOrigins.push(
-        process.env.RENDER_EXTERNAL_URL.replace(/\/$/, "")
-    );
-}
 
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ limit: "10mb", extended: true }));
-
-// Parse cookies before authentication routes
 app.use(cookieParser());
+app.use(helmet({
+    contentSecurityPolicy: false
+}));
 
+app.use(compression());
+app.use(express.json({ limit: "10mb" }));
+
+app.use(express.urlencoded({
+    extended: true,
+    limit: "10mb"
+}));
 app.use(
   cors({
     origin: allowedOrigins,
@@ -75,12 +75,8 @@ app.use("/api", (req, res, next) => {
   next();
 });
 
-app.use(helmet({ contentSecurityPolicy: false }));
-app.use(compression());
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ limit: "10mb", extended: true }));
 app.use(morgan("dev"));
-app.use("/api/auth/register", rateLimiter.loginLimiter);
+app.use("/api/auth/login", rateLimiter.loginLimiter);
 app.use(express.static(path.join(__dirname, "../frontend")));
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 app.use("/resumes", express.static(path.join(__dirname, "uploads/resumes")));
@@ -117,40 +113,13 @@ const io = new Server(server, {
 });
 
 notificationSocket(io);
-
 app.set("io", io);
 
-
-function debugMongoUri(uri) {
-  console.log(".env file present on server:", fs.existsSync(envPath));
-
-  if (!uri) {
-    console.error("MONGO_URI is NOT set at all (check the variable name in Render)");
-    return;
-  }
-
-  try {
-    const u = new URL(uri);
-   // console.log("DB host:", u.host);
-  //  console.log("DB user:", decodeURIComponent(u.username));
-   // console.log("DB path:", u.pathname);
-  //  console.log("Password length:", decodeURIComponent(u.password).length);
-  //  console.log("URI has whitespace:", /\s/.test(uri));
-
-    if (fs.existsSync(envPath)) {
-      const fromFile = require("dotenv").parse(fs.readFileSync(envPath)).MONGO_URI;
-      console.log("Value matches the .env file:", fromFile === uri);
-    }
-  } catch (e) {
-    console.error("MONGO_URI is malformed:", e.message);
-  }
-}
 
 
 const PORT = process.env.PORT || 5000;
 const MONGO_URI = process.env.MONGO_URI ? process.env.MONGO_URI.trim() : "";
 
-debugMongoUri(MONGO_URI);
 
 if (!MONGO_URI) {
   console.error("Missing MONGO_URI environment variable. Exiting.");

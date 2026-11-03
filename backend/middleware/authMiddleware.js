@@ -1,21 +1,17 @@
-
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
 const protect = async (req, res, next) => {
     try {
-        let token;
-        if (req.headers.authorization?.startsWith("Bearer ")) {
-            token = req.headers.authorization.split(" ")[1];
-        }
+        const authHeader = req.headers.authorization;
 
-        if (!token && req.cookies?.accessToken) {
-            token = req.cookies.accessToken;
-        }
+        let token = authHeader?.startsWith("Bearer ")
+            ? authHeader.split(" ")[1]
+            : req.cookies?.accessToken;
 
         if (!token) {
             return res.status(401).json({
-                message: "Not authorized. Access token missing."
+                message: "Access token missing."
             });
         }
 
@@ -43,19 +39,16 @@ const protect = async (req, res, next) => {
         next();
 
     } catch (error) {
-        if (error.name === "TokenExpiredError") {
+        if (
+            error.name === "TokenExpiredError" ||
+            error.name === "JsonWebTokenError"
+        ) {
             return res.status(401).json({
-                message: "Access token expired."
+                message: "Invalid or expired access token."
             });
         }
 
-        if (error.name === "JsonWebTokenError") {
-            return res.status(401).json({
-                message: "Invalid access token."
-            });
-        }
-
-        console.error("Authentication error:", error.message);
+        console.error("Authentication error:", error);
 
         return res.status(500).json({
             message: "Authentication failed."
@@ -63,10 +56,8 @@ const protect = async (req, res, next) => {
     }
 };
 
-
 const authorize = (...roles) => {
     return (req, res, next) => {
-
         if (!req.user) {
             return res.status(401).json({
                 message: "Not authenticated."
@@ -83,22 +74,15 @@ const authorize = (...roles) => {
     };
 };
 
-
 const optionalAuth = async (req, res, next) => {
     try {
-        let token;
+        const authHeader = req.headers.authorization;
 
-        if (req.headers.authorization?.startsWith("Bearer ")) {
-            token = req.headers.authorization.split(" ")[1];
-        }
+        const token = authHeader?.startsWith("Bearer ")
+            ? authHeader.split(" ")[1]
+            : req.cookies?.accessToken;
 
-        if (!token && req.cookies?.accessToken) {
-            token = req.cookies.accessToken;
-        }
-
-        if (!token) {
-            return next();
-        }
+        if (!token) return next();
 
         const decoded = jwt.verify(
             token,
@@ -112,7 +96,7 @@ const optionalAuth = async (req, res, next) => {
         const user = await User.findById(decoded.id)
             .select("-password -refreshToken -twoFASecret");
 
-        if (user && user.isVerified) {
+        if (user?.isVerified) {
             req.user = user;
         }
 
@@ -122,7 +106,6 @@ const optionalAuth = async (req, res, next) => {
         next();
     }
 };
-
 
 module.exports = {
     protect,

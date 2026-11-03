@@ -26,7 +26,6 @@ async function issueTokens(user, res) {
     user.refreshToken = hashToken(refreshToken);
 
     await user.save();
-e
     res.cookie("refreshToken", refreshToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",

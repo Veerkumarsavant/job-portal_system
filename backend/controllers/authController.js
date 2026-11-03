@@ -21,19 +21,31 @@ function hashToken(token) {
 }
 
 async function issueTokens(user, res) {
-    const accessToken = await issueTokens(user, res);
-    const refreshToken = generateRefreshToken(user);
-    user.refreshToken = hashToken(refreshToken);
-    await user.save();
-    res.cookie("refreshToken", refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-        path: "/api/auth"
-    });
+    try {
+        // Generate access and refresh tokens
+        const accessToken = generateAccessToken(user);
+        const refreshToken = generateRefreshToken(user);
 
-    return accessToken;
+        // Hash refresh token before storing in MongoDB
+        user.refreshToken = hashToken(refreshToken);
+
+        await user.save();
+
+        // Set refresh token cookie
+        res.cookie("refreshToken", refreshToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "none",
+            maxAge: 7 * 24 * 60 * 60 * 1000,
+            path: "/api/auth"
+        });
+
+        return accessToken;
+
+    } catch (error) {
+        console.error("Issue tokens error:", error);
+        throw error;
+    }
 }
 
 const register = async (req, res) => {
@@ -231,11 +243,11 @@ const login = async (req, res) => {
     try {
         const { email, password } = req.body;
 
-        if (!email || !password) {
-            return res.status(400).json({
-                message: "Email and password are required."
-            });
-        }
+        if (typeof email !== "string" ||typeof password !== "string" ||!email.trim() ||!password) {
+    return res.status(400).json({
+        message: "Valid email and password are required."
+    });
+}
 
         const normalizedEmail = email.trim().toLowerCase();
 
@@ -289,12 +301,16 @@ if (!isPasswordValid) {
         });
 
     } catch (err) {
-        console.error("Login error:", err.message);
+    console.error("========== LOGIN ERROR ==========");
+    console.error(err);
+    console.error("Error message:", err.message);
+    console.error("Stack:", err.stack);
+    console.error("=================================");
 
-        return res.status(500).json({
-            message: "Login failed. Please try again."
-        });
-    }
+    return res.status(500).json({
+        message: "Login failed. Please try again."
+    });
+}
 };
 
 const verify2FALogin = async (req, res) => {
@@ -420,9 +436,11 @@ const resetPassword = async (req, res) => {
         }
 
         user.password = password;
-user.refreshToken = undefined;
+user.refreshToken = null;
 
 await user.save();
+
+res.clearCookie("refreshToken", refreshCookieOptions);
 
         return res.status(200).json({
             message: "Password reset successful."

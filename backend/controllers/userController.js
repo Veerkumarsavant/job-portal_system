@@ -2,6 +2,7 @@ const User = require("../models/User");
 const Notification = require("../models/Notification");
 const ProfileView = require("../models/profileView");
 const notify = require("../utils/notify");
+const mongoose = require("mongoose");
 
 const viewProfile = async (req, res) => {
   try {
@@ -214,7 +215,22 @@ const updateProfile = async (req,res)=>{
 
   await user.save();
 
-  res.json(user);
+  res.json({
+  message: "Profile updated successfully",
+  user: {
+    _id: user._id,
+    name: user.name,
+    email: user.email,
+    headline: user.headline,
+    location: user.location,
+    about: user.about,
+    phone: user.phone,
+    address: user.address,
+    avatar: user.avatar,
+    cover: user.cover,
+    resume: user.resume
+  }
+});
 
  }catch(err){
   res.status(500).json({message:err.message});
@@ -347,58 +363,94 @@ const connectUser = async (req, res) => {
     const targetId = req.params.id;
     const userId = req.user.id;
 
+    // Prevent self-connection
     if (targetId === userId) {
-      return res.status(400).json({ message: "Cannot connect to yourself" });
+      return res.status(400).json({
+        message: "Cannot connect to yourself"
+      });
     }
 
-    const result = await User.updateOne(
+    // Validate target ID
+    if (!mongoose.Types.ObjectId.isValid(targetId)) {
+      return res.status(400).json({
+        message: "Invalid user ID"
+      });
+    }
+
+    // Check whether target exists
+    const targetUser = await User.findById(targetId);
+
+    if (!targetUser) {
+      return res.status(404).json({
+        message: "User not found"
+      });
+    }
+
+    // Check existing connection
+    const alreadyConnected = targetUser.connections.some(
+      id => id.toString() === userId
+    );
+
+    if (alreadyConnected) {
+      return res.status(409).json({
+        message: "Already connected"
+      });
+    }
+
+    // Add connection to both users
+    await User.updateOne(
       { _id: targetId },
       { $addToSet: { connections: userId } }
     );
 
-    if (result.matchedCount === 0) {
-      return res.status(404).json({ message: "User not found" });
-    }
+    await User.updateOne(
+      { _id: userId },
+      { $addToSet: { connections: targetId } }
+    );
 
-    const isNewConnection = result.modifiedCount > 0;
-
-    if (isNewConnection) {
-      await Notification.updateOne(
-        {
+    // Create notification
+    await Notification.updateOne(
+      {
+        recipient: targetId,
+        sender: userId,
+        type: "connection_request"
+      },
+      {
+        $setOnInsert: {
           recipient: targetId,
           sender: userId,
-          type: "connection"
-        },
-        {
-          $setOnInsert: {
-            recipient: targetId,
-            sender: userId,
-            type: "connection",
-            message: "sent you a connection request"
-          }
-        },
-        { upsert: true }
-      );
+          type: "connection_request",
+          message: "connected with you",
+          link: `/user/profile.html?id=${userId}`
+        }
+      },
+      { upsert: true }
+    );
 
-      const io = req.app.get("io");
-      const onlineUsers = req.app.get("onlineUsers");
-      const socketId = onlineUsers?.get(targetId);
+    // Socket.IO notification
+    const io = req.app.get("io");
 
-      if (socketId && io) {
-        io.to(socketId).emit("notification", {
-          message: "sent you a connection request"
-        });
-      }
+    if (io) {
+      const sender = await User.findById(userId)
+        .select("name")
+        .lean();
+
+      io.to(targetId).emit("notification", {
+        type: "connection_request",
+        message: `${sender?.name || "Someone"} connected with you`
+      });
     }
 
-    res.json({
-      message: isNewConnection
-        ? "Connection request sent"
-        : "Already connected"
+    return res.json({
+      message: "Connected successfully"
     });
 
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error("CONNECT USER ERROR:", err);
+
+    return res.status(500).json({
+      message: "Failed to connect user"
+    });
   }
 };
 
@@ -512,14 +564,24 @@ const addCertificate = async (req, res) => {
 const addSkill = async (req, res) => {
   try {
     const { skill } = req.body;
-    if (!skill || typeof skill !== "string") {
-      return res.status(400).json({ message: "Invalid skill" });
+
+    if (!skill || typeof skill !== "string" || !skill.trim()) {
+      return res.status(400).json({
+        message: "Invalid skill"
+      });
     }
 
     const user = await User.findById(req.user.id);
-    const exists = user.skills.find(
-      s => s.name.toLowerCase() === skill.toLowerCase()
-    );
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found"
+      });
+    }
+
+    const exists = user.skills.some(
+  s => (s.name || "").toLowerCase() === skill.trim().toLowerCase()
+);
 
     if (!exists) {
       user.skills.push({ name: skill.trim() });
@@ -527,21 +589,49 @@ const addSkill = async (req, res) => {
     }
 
     res.json(user.skills);
+
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error("Add skill error:", err);
+
+    res.status(500).json({
+      message: err.message
+    });
   }
 };
 
-const uploadResume = async (req,res)=>{
- const user = await User.findById(req.user.id);
- if(!user) return res.status(404).json({message:"User not found"});
+const uploadResume = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        message: "No resume file uploaded"
+      });
+    }
 
- user.resume = `/resumes/${req.file.filename}`;
- await user.save();
+    const user = await User.findById(req.user.id);
 
- res.json({
-  resume: user.resume
-});
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found"
+      });
+    }
+
+    user.resume = `/resumes/${req.file.filename}`;
+
+    await user.save();
+
+    res.status(200).json({
+      message: "Resume uploaded successfully",
+      resume: user.resume
+    });
+
+  } catch (err) {
+    console.error("Resume upload error:", err);
+
+    res.status(500).json({
+      message: "Resume upload failed",
+      error: err.message
+    });
+  }
 };
 
 
@@ -672,18 +762,33 @@ const deleteEducation = async (req, res) => {
 
 
 const updateProject = async (req, res) => {
-
   try {
-
     const user = await User.findById(req.user.id);
 
-    const index = parseInt(req.params.index);
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found"
+      });
+    }
 
-    const { field, value } = req.body;
+    const index = Number(req.params.index);
 
-    if (!user.projects[index]) {
+    if (
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= user.projects.length
+    ) {
       return res.status(404).json({
         message: "Project not found"
+      });
+    }
+
+    const allowedFields = ["title", "description", "link"];
+    const { field, value } = req.body;
+
+    if (!allowedFields.includes(field)) {
+      return res.status(400).json({
+        message: "Invalid project field"
       });
     }
 
@@ -694,13 +799,10 @@ const updateProject = async (req, res) => {
     res.json(user.projects);
 
   } catch (err) {
-
     res.status(500).json({
       message: err.message
     });
-
   }
-
 };
 
 const deleteProject = async (req, res) => {

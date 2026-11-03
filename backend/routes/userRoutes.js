@@ -27,7 +27,7 @@ const {
   updateProject,
   updateCertificate,
   updateSkill,
-  viewProfile,
+  //viewProfile,
   uploadAvatar
 } = require("../controllers/userController");
 router.post("/view/:id", protect, trackProfileView);
@@ -43,15 +43,7 @@ router.post("/skills", protect, addSkill);
 router.post("/education", protect, addEducation);
 router.post("/projects", protect, addProject);
 router.post("/certificates", protect, addCertificate);
-//router.post("/resume",protect,resumeUpload.single("resume"),uploadResume);
-router.post("/resume",protect,
-  (req, res, next) => {
-    console.log("✅ RESUME ROUTE HIT");
-    next();
-  },
-  resumeUpload.single("resume"),
-  uploadResume
-);
+router.post("/resume",protect,resumeUpload.single("resume"),uploadResume);
 router.post("/upload-avatar",protect,avatarUpload.single("avatar"),uploadAvatar);
 router.post("/cover",protect,coverUpload.single("cover"),uploadCover);
 router.get("/:id", protect, getUser);

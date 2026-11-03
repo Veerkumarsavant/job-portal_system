@@ -9,6 +9,9 @@ async function notify(req, {
   meta = {}
 }) {
   try {
+    if (!recipient || !type || !message) {
+      throw new Error("Recipient, type and message are required");
+    }
 
     const notification = await Notification.create({
       recipient,
@@ -24,15 +27,18 @@ async function notify(req, {
     const io = req.app.get("io");
 
     if (io) {
-      io.to(recipient.toString()).emit("newNotification", notification);
+      io.to(recipient.toString()).emit(
+        "newNotification",
+        notification
+      );
     }
 
     return notification;
 
   } catch (err) {
     console.error("Notification error:", err);
+    throw err;
   }
 }
 
 module.exports = notify;
-
