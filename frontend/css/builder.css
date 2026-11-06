@@ -1,4 +1,3 @@
-/* ================= RESUME BUILDER PREMIUM REDESIGN ================= */
 
 :root {
   --primary: #6366f1;
@@ -27,7 +26,7 @@
   --danger: #ef4444;
 }
 
-/* Dark Mode Overrides */
+
 body.dark {
   --bg: #090d16;
   --bg-gradient: linear-gradient(135deg, #090d16 0%, #05070c 100%);
@@ -62,7 +61,6 @@ body {
   z-index: 10;
 }
 
-/* ================= SIDEBAR ================= */
 .builder-sidebar {
   width: 260px;
   background: #0b0f19;

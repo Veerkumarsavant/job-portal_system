@@ -1,1374 +1,968 @@
+/* profile.js
+   Load order (classic scripts, all `defer`, in this order):
+     config.js, utils/api.js, socket.io.js, auth.js, profile.js
 
+   Globals this file expects from your existing scripts:
+     apiGet, apiPost, apiPut, apiDelete, apiRequest, requireAuth
+   Optional: getToken, clearAuth, ProConnectAuth, PROCONNECT_CONFIG, io
 
-(function () {
+   Everything lives inside one IIFE, so nothing leaks onto window except what
+   other scripts already rely on (window.socket, window.refreshSocketAuth). */
+(() => {
+  "use strict";
 
-    if (window.PROCONNECT_SOCKET_INITIALIZED) {
-        return;
-    }
+  /* ================= CONSTANTS ================= */
 
-    window.PROCONNECT_SOCKET_INITIALIZED = true;
+  const DEFAULT_AVATAR = "/images/default-avatar.png";
+  const DEFAULT_COVER = "/images/default-cover.jpg";
+  const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+  const MAX_RESUME_BYTES = 5 * 1024 * 1024;
+  const RESUME_TYPES = [
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ];
+  const TOAST_MS = 3000;
+  const UPLOAD_TIMEOUT = 60000;          // api.js default is 15s: too short for photos on mobile
+  const MAX_VISITORS_SHOWN = 10;
 
-    if (typeof window.io !== "function") {
-        console.error("Socket.IO client library not loaded");
-        return;
-    }
+  // NOTE: this is the logged-in user's FEED, not this profile's own posts.
+  // Point it at a "posts by user" route (e.g. `/posts/user/${id}`) if you have one.
+  const POSTS_ENDPOINT = "/posts/feed";
 
-    if (!window.socket) {
+  const $ = (id) => document.getElementById(id);
 
-        window.socket = window.io(
-            window.PROCONNECT_CONFIG?.SOCKET_URL ||
-            window.location.origin,
-            {
-                transports: ["websocket", "polling"],
-                withCredentials: true,
-                reconnection: true,
-                reconnectionAttempts: 5,
-                reconnectionDelay: 1000,
-
-                auth: {
-                    token: window.getToken?.() || ""
-                }
-            }
-        );
-
-    }
-
-    const socket = window.socket;
-
-    window.refreshSocketAuth = function () {
-
-        socket.auth = {
-            token: window.getToken?.() || ""
-        };
-
-        if (socket.connected) {
-            socket.disconnect();
-        }
-
-        socket.connect();
-
-    };
-
-    socket.on("connect", () => {
-        console.log("Socket connected:", socket.id);
-    });
-
-    socket.on("connect_error", error => {
-        console.error("Socket connection error:", error.message);
-    });
-
-    socket.on("disconnect", reason => {
-        console.warn("Socket disconnected:", reason);
-    });
-
-})();
-
-socket.on("notificationUpdate",() => {
-    loadCount();
-  }
-);
-
-socket.off("newPost");
-socket.on("newPost", () => {
-  clearTimeout(feedReloadTimeout);
-  feedReloadTimeout = setTimeout(() => {
-    loadFeed();
-  }, 1000);
-
-});
-
-window.addEventListener("beforeunload", () => {
-  if (socket.connected) {
-    socket.disconnect();
-    clearTimeout(feedReloadTimeout);
-  }
-});
-
-socket.off("postReactionUpdate");
-socket.on("postReactionUpdate", (post) => {
-  const btn = document.querySelector(`[data-post-id="${post._id}"] .like-btn`);
-  if (btn) {
-    btn.innerText = `👍 ${post.likes.length}`;
-  }
-});
-
-let isRefreshingSocket = false;
-
-function refreshSocketAuth() {
-  if (isRefreshingSocket) return;
-  isRefreshingSocket = true;
-  socket.auth = {token: localStorage.getItem("accessToken")};
-  if (socket.connected) {socket.disconnect();}
-  socket.connect();
-  socket.once("connect", () => {
-    isRefreshingSocket = false;
-  });
-
-  socket.once("connect_error", () => {
-    isRefreshingSocket = false;
-  });
-}
-
-
-const params = new URLSearchParams(
-  window.location.search
-);
-
-let viewOnly =params.get("viewOnly") === "true";
-
-
-let toastContainer =document.querySelector(".toast-container");
-if(!toastContainer){
- toastContainer =document.createElement("div");
- toastContainer.className ="toast-container";
- document.body.appendChild(toastContainer);
-}
-
-
-let lastFeedHash = "";
-
-function hashPosts(posts) {
-  let hash = 0;
-
-  const sorted = posts.slice().sort((a, b) =>
-    String(a._id).localeCompare(String(b._id))
-  );
-
-  for (const p of sorted) {
-    const str =
-      p._id +
-      (p.likes?.length || 0) +
-      (p.content || "") +
-      (p.image || "");
-
-    for (let i = 0; i < str.length; i++) {
-      hash = ((hash << 5) - hash) + str.charCodeAt(i);
-      hash |= 0;
-    }
-  }
-
-  return hash;
-}
-
-function escapeHTML(str = "") {
-  return str.replace(/[&<>"']/g, m => ({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#39;"
-  }[m]));
-}
-
-let CURRENT_USER = null;
-
-const $ = (id) => document.getElementById(id);
-
-async function initProfilePage() {
-
-    const data = await apiGet("/auth/me", {
-        redirectOn401: false
-    });
-
-    if (!data) return;
-
-    CURRENT_USER = data.user || data;
-
-    if (!CURRENT_USER?._id) {
-        throw new Error("User information unavailable");
-    }
-
-    const profileId =
-        getProfileIdFromURL() || CURRENT_USER._id;
-
-    const socket = window.socket;
-
-    if (socket) {
-
-        const joinProfile = () => {
-            socket.emit("joinProfile", CURRENT_USER._id);
-        };
-
-        if (socket.connected) {
-            joinProfile();
-        } else {
-            socket.once("connect", joinProfile);
-        }
-
-    }
-
-    if (profileId !== CURRENT_USER._id) {
-        await trackProfileVisit(profileId);
-    }
-
-    await Promise.all([
-        loadProfile(profileId),
-        loadFeed()
-    ]);
-
-    setupVisitorListener();
-
-    await Promise.all([
-        loadSuggestedUsers(),
-        loadVisitors()
-    ]);
-
-}
-
-function setupVisitorListener() {
-  if (socket._visitorBound) return;
-
-  const bind = () => {
-    socket.off("newVisitor", handleNewVisitor);
-    socket.on("newVisitor", handleNewVisitor);
+  const state = {
+    me: null,
+    isOther: false,           // viewing someone else's profile
+    viewOnly: false,          // UI hint only; the server must enforce permissions
+    likes: new Map(),         // postId -> { liked, count, pending }
+    visitorIds: new Set(),
+    unbindSocket: null,
   };
 
-  if (socket.connected) {
-    bind();
+  /* ================= SMALL HELPERS ================= */
+
+  // Builds DOM without innerHTML: strings become text nodes, never markup.
+  function h(tag, props = {}, ...children) {
+    const el = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+      if (key === "class") el.className = value;
+      else if (key === "dataset") Object.assign(el.dataset, value);
+      else if (value !== false && value != null) el.setAttribute(key, value === true ? "" : value);
+    }
+    el.append(...children.filter((c) => c != null && c !== false));
+    return el;
+  }
+
+  // Input/textarea whose value is set as a property and saved on `change`.
+  function field(tag, value, attrs, onSave) {
+    const el = h(tag, attrs);
+    el.value = value ?? "";
+    el.addEventListener("change", () => onSave(el.value.trim()));
+    return el;
+  }
+
+  function getToken() {
+    const fromHelper = typeof window.getToken === "function" ? window.getToken() : "";
+    return fromHelper || localStorage.getItem("accessToken") || "";
+  }
+
+  function getImageUrl(path, fallback = DEFAULT_COVER) {
+    if (!path || typeof path !== "string") return fallback;
+    if (/^https?:\/\//i.test(path)) return path;
+    return `${window.location.origin}/${path.replace(/^\/+/, "")}`;
+  }
+
+  function setText(id, value) {
+    const el = $(id);
+    if (el) el.textContent = value || "";
+  }
+
+  // Sets an image once, falling back (a single time) if it fails to load.
+  function setImage(img, path, fallback) {
+    if (!img) return;
+    img.addEventListener("error", () => { img.src = fallback; }, { once: true });
+    img.src = getImageUrl(path, fallback);
+  }
+
+  // Replaces an image after an upload, cache-busted, with a dimmed loading state.
+  function swapImage(img, path, fallback) {
+    if (!img) return;
+    const url = getImageUrl(path, fallback);
+    img.style.opacity = "0.5";
+    img.addEventListener("load", () => { img.style.opacity = ""; }, { once: true });
+    img.addEventListener("error", () => { img.src = fallback; img.style.opacity = ""; }, { once: true });
+    img.src = `${url}${url.includes("?") ? "&" : "?"}t=${Date.now()}`;
+  }
+
+  function showToast(message, type = "info") {
+    let container = $("toastContainer");
+    if (!container) {
+      container = h("div", {
+        id: "toastContainer", class: "toast-container",
+        role: "status", "aria-live": "polite",
+      });
+      document.body.append(container);
+    }
+    const toast = h("div", { class: `toast toast-${type}` }, message);
+    container.append(toast);
+    setTimeout(() => toast.remove(), TOAST_MS);
+  }
+
+  // Log the real error, show the user something safe. Validation errors (4xx) and
+  // network problems carry a message worth showing; everything else stays generic.
+  function report(err, message) {
+    console.error(message, err);
+    const showable = [400, 409, 413, 415, 422].includes(err?.status) ||
+      err?.code === "NETWORK" || err?.code === "TIMEOUT";
+    showToast(showable && err.message ? err.message : message, "error");
+  }
+
+  // Keep the cached user (read by other pages via ProConnectAuth) in step with edits.
+  function cacheMe() {
+    window.ProConnectAuth?.updateCurrentUser?.(state.me);
+  }
+
+  // Disables the submit button while a request is in flight (no double submits).
+  async function runForm(form, task) {
+    const submit = form?.querySelector?.('[type="submit"]');
+    if (submit) submit.disabled = true;
+    try {
+      await task();
+    } finally {
+      if (submit) submit.disabled = false;
+    }
+  }
+
+  function validateImage(file) {
+    if (!file.type.startsWith("image/")) return "Please choose an image file.";
+    if (file.size > MAX_IMAGE_BYTES) return "Image must be under 5 MB.";
+    return null;
+  }
+
+  function validateResume(file) {
+    if (!RESUME_TYPES.includes(file.type)) return "Only PDF, DOC or DOCX files are allowed.";
+    if (file.size > MAX_RESUME_BYTES) return "Resume must be under 5 MB.";
+    return null;
+  }
+
+  const myId = () => state.me?._id ?? state.me?.id;
+
+  // Works whether `likes` is an array of ids or of populated users.
+  function isLikedBy(post, userId) {
+    if (!userId) return false;
+    return (post.likes || []).some((l) => String(l?._id ?? l) === String(userId));
+  }
+
+  /* ================= INIT ================= */
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
   } else {
-    socket.once("connect", bind);
-  }
-  socket._visitorBound = true;
-}
-
-function getProfileIdFromURL() {
-  return new URLSearchParams(window.location.search).get("id");
-}
-
-function setText(id, value) {
-  const el = $(id);
-  if (el) el.textContent = value || "";
-}
-
-
-function getImageUrl(path, fallback = "/images/default-cover.jpg") {
-  if (!path) {
-    return fallback;
+    init();
   }
 
-  if (path.startsWith("http")) {
-    return path;
+  async function init() {
+    syncNetworkStatus();
+    bindUI();
+
+    // requireAuth() returns the user, or null (after redirecting) when logged out.
+    // It also returns null WITHOUT redirecting if the server is unreachable.
+    if (!(await requireAuth())) return;
+
+    const me = await apiGet("/auth/me", { redirectOn401: false }).catch((err) => {
+      console.error("Could not load current user", err);
+      return null;
+    });
+    state.me = me?.user || me;
+
+    if (!state.me?._id) {
+      setText("name", "Couldn't load your profile");
+      showToast("Couldn't load your profile. Please refresh.", "error");
+      return;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const profileId = params.get("id") || state.me._id;
+    state.isOther = profileId !== state.me._id;
+    state.viewOnly = state.isOther || params.get("viewOnly") === "true";
+    document.body.classList.toggle("view-only", state.viewOnly);
+
+    if (state.isOther) {
+      // The visitors list is MY visitors, so it must not show on someone else's profile.
+      $("visitorsCard")?.setAttribute("hidden", "");
+      trackProfileVisit(profileId);
+    }
+
+    // allSettled: one failing section must never block (or log out) the rest.
+    await Promise.allSettled([loadProfile(profileId), loadFeed()]);
+
+    loadSuggestedUsers();
+    if (!state.isOther) loadVisitors();
+    loadCount();
+    connectRealtime();
   }
 
-  if (
-  path.startsWith("/uploads") ||
-  path.startsWith("/images") ||
-  path.startsWith("/resumes")
-) {
-    return window.location.origin + path;
+  /* ================= UI WIRING (replaces every inline onclick) ================= */
+
+  function bindUI() {
+    const actions = {
+      logout, openEdit, closeEdit, saveProfile,
+      addEducation, addProject, addCertificate, addSkill, createPost,
+    };
+
+    document.addEventListener("click", (e) => {
+      const trigger = e.target.closest("[data-trigger]");
+      if (trigger) {
+        $(trigger.dataset.trigger)?.click();
+        return;
+      }
+      const btn = e.target.closest("button[data-action]");
+      if (btn) actions[btn.dataset.action]?.(e);
+    });
+
+    document.addEventListener("submit", (e) => {
+      const form = e.target.closest("form[data-action]");
+      if (!form) return;
+      e.preventDefault();
+      actions[form.dataset.action]?.(e, form);
+    });
+
+    bindUpload("coverUpload", {
+      field: "cover", endpoint: "/users/cover", resultKey: "cover",
+      validate: validateImage, success: "Cover updated",
+      onDone: (value) => {
+        if (state.me) { state.me.cover = value; cacheMe(); }
+        swapImage($("cover-img"), value, DEFAULT_COVER);
+      },
+    });
+
+    bindUpload("avatarUpload", {
+      field: "avatar", endpoint: "/users/upload-avatar", resultKey: "avatar",
+      validate: validateImage, success: "Profile picture updated",
+      onDone: (value) => {
+        if (state.me) { state.me.avatar = value; cacheMe(); }
+        swapImage($("profile-img"), value, DEFAULT_AVATAR);
+      },
+    });
+
+    bindUpload("resumeUpload", {
+      field: "resume", endpoint: "/users/resume", resultKey: "resume",
+      validate: validateResume, success: "Resume uploaded",
+      onDone: (value) => {
+        if (state.me) { state.me.resume = value; cacheMe(); }
+        paintResume(value);
+      },
+    });
+
+    $("feedPosts")?.addEventListener("click", onFeedClick);
+
+    window.addEventListener("online", () => {
+      syncNetworkStatus();
+      showToast("Back online", "success");
+    });
+    window.addEventListener("offline", () => {
+      syncNetworkStatus();
+      showToast("You are offline", "error");
+    });
+
+    // pagehide is reliable (beforeunload is not, especially on mobile). utils/socket.js closes the socket.
+    window.addEventListener("pagehide", () => state.unbindSocket?.());
+    // Restored from the back/forward cache: sockets are gone, so start clean.
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) window.location.reload();
+    });
   }
 
-  return `${window.location.origin}/${path.replace(/^\/+/, "")}`;
-}
+  function syncNetworkStatus() {
+    const el = $("networkStatus");
+    if (!el) return;
+    el.hidden = navigator.onLine;                    // only shown when something is wrong
+    el.textContent = navigator.onLine ? "" : "🔴 Offline";
+  }
 
-async function loadProfile(profileId) {
-  try {
+  /* ================= PROFILE ================= */
 
-    const isOtherProfile =
-      profileId &&
-      profileId !== CURRENT_USER._id;
+  async function loadProfile(profileId) {
+    try {
+      const user = state.isOther
+        ? await apiGet(`/users/${encodeURIComponent(profileId)}`)
+        : state.me;
+      if (!user) throw new Error("Profile not found");
 
-    const user = isOtherProfile
-      ? await apiGet(`/users/${profileId}`)
-      : CURRENT_USER;
+      paintProfile(user);
+      renderSections(user);
+    } catch (err) {
+      console.error("Profile load error:", err);
+      setText("name", "Profile unavailable");
+      showToast("Couldn't load this profile.", "error");
+    }
+  }
 
-    if (!user) return;
-
-    setText("name", user.name);
+  function paintProfile(user) {
+    setText("name", user.name || "Your name");
     setText("headline", user.headline);
     setText("location", user.location);
     setText("about", user.about);
     setText("email", user.email || "Not added");
     setText("phone", user.phone || "Not added");
     setText("address", user.address || "Not added");
+    setText("connectionCount", user.connections?.length || 0);
+    if (!state.isOther) setText("visitorCount", user.visitors?.length || 0);
 
-    const profileImg = $("profile-img");
+    document.title = user.name ? `${user.name} | ProConnect` : "Profile | ProConnect";
 
-    if (profileImg) {
-      profileImg.onerror = function () {
-        this.onerror = null;
-        this.src = "/images/default-avatar.png";
-      };
-
-      profileImg.src = getImageUrl(
-        user.avatar,
-        "/images/default-avatar.png"
-      );
+    const avatar = $("profile-img");
+    if (avatar) {
+      avatar.alt = user.name ? `${user.name}'s profile picture` : "Profile picture";
+      setImage(avatar, user.avatar, DEFAULT_AVATAR);
     }
+    setImage($("cover-img"), user.cover, DEFAULT_COVER);
+    paintResume(user.resume);
+  }
 
-    const coverImg = $("cover-img");
-
-    if (coverImg) {
-      coverImg.onerror = function () {
-        this.onerror = null;
-        this.src = "/images/default-cover.jpg";
-      };
-
-      coverImg.src = getImageUrl(
-        user.cover,
-        "/images/default-cover.jpg"
-      );
+  function paintResume(resume) {
+    const link = $("resumeLink");
+    if (!link) return;
+    if (resume) {
+      link.href = getImageUrl(resume, "");
+      link.textContent = "View resume";
+    } else {
+      link.removeAttribute("href");
+      link.textContent = "No resume uploaded";
     }
+  }
 
-    setText(
-      "connectionCount",
-      user.connections?.length || 0
-    );
+  /* ---------- edit dialog ---------- */
 
-    if ($("visitorCount")) {
-      setText(
-        "visitorCount",
-        user.visitors?.length || 0
-      );
-    }
+  function openEdit() {
+    if (state.viewOnly) return;
+    // Fill from DATA, not from the page text. (The old code read the DOM, so the
+    // "Not added" placeholders were saved back to the server as real values.)
+    const map = {
+      editName: "name", editHeadline: "headline", editLocation: "location",
+      editEmail: "email", editPhone: "phone", editAddress: "address", editAbout: "about",
+    };
+    for (const [id, key] of Object.entries(map)) $(id).value = state.me[key] || "";
+    $("editModal").showModal();
+  }
 
-    const resumeLink = $("resumeLink");
+  function closeEdit() {
+    $("editModal").close();
+  }
 
-    if (resumeLink) {
-      if (user.resume) {
-        resumeLink.href = getImageUrl(
-          user.resume,
-          ""
-        );
-        resumeLink.innerText = "View Resume";
-        resumeLink.target = "_blank";
-      } else {
-        resumeLink.removeAttribute("href");
-        resumeLink.innerText =
-          "No resume uploaded";
+  async function saveProfile(_e, form) {
+    if (state.viewOnly) return;
+    const data = {
+      name: $("editName").value.trim(),
+      headline: $("editHeadline").value.trim(),
+      location: $("editLocation").value.trim(),
+      email: $("editEmail").value.trim(),
+      phone: $("editPhone").value.trim(),
+      address: $("editAddress").value.trim(),
+      about: $("editAbout").value.trim(),
+    };
+    if (!data.name) return showToast("Name is required.", "error");
+
+    await runForm(form, async () => {
+      try {
+        await apiPut("/users/me", data);
+        Object.assign(state.me, data);
+        cacheMe();
+        paintProfile(state.me);
+        closeEdit();                                  // only after the server accepted it
+        showToast("Profile updated", "success");
+      } catch (err) {
+        report(err, "Couldn't save your profile.");
       }
-    }
+    });
+  }
 
+  /* ================= UPLOADS (one helper instead of three copies) ================= */
+
+  function bindUpload(inputId, { field: fieldName, endpoint, resultKey, validate, success, onDone }) {
+    const input = $(inputId);
+    if (!input) return;
+
+    input.addEventListener("change", async () => {
+      const file = input.files[0];
+      if (!file) return;
+
+      const problem = validate(file);
+      if (problem) {
+        input.value = "";
+        return showToast(problem, "error");
+      }
+
+      const body = new FormData();
+      body.append(fieldName, file);
+
+      try {
+        const data = await apiRequest(endpoint, { method: "POST", body, timeout: UPLOAD_TIMEOUT });
+        const value = data?.[resultKey];
+        if (!value) throw new Error(`${resultKey} missing from response`);
+        onDone(value);
+        showToast(success, "success");
+      } catch (err) {
+        report(err, "Upload failed. Please try again.");
+      } finally {
+        input.value = "";                             // lets the same file be chosen again
+      }
+    });
+  }
+
+  /* ================= PROFILE SECTIONS ================= */
+
+  function renderSections(user) {
     renderEducation(user.education || []);
     renderProjects(user.projects || []);
     renderCertificates(user.certificates || []);
     renderSkills(user.skills || []);
-
-
-    viewOnly =Boolean(isOtherProfile) || params.get("viewOnly") === "true";
-
-if (viewOnly) {
-  disableProfileEditing();
-}
-
-  } catch (err) {
-    console.error(
-      "Profile load error:",
-      err
-    );
-  }
-}
-
-
-window.openEdit = () => {
-
-  if (viewOnly) return;
-
-  $("editModal").style.display = "flex";
-
-  ["name","headline","location","email","phone","address","about"]
-    .forEach(id => {
-      const input = $("edit" + capitalize(id));
-      if (input) input.value = $(id).innerText;
-    });
-};
-
-window.closeEdit = () => {
-  $("editModal").style.display = "none";
-};
-
-window.saveProfile = async () => {
-  if (viewOnly) return;
-  const data = {
-    name: $("editName").value,
-    headline: $("editHeadline").value,
-    location: $("editLocation").value,
-    email: $("editEmail").value,
-    phone: $("editPhone").value,
-    address: $("editAddress").value,
-    about: $("editAbout").value
-  };
-
-  await apiPut("/users/me", data);
-  closeEdit();
-
-  Object.entries(data).forEach(([key, value]) => {
-    if ($(key)) $(key).innerText = value;
-  });
-};
-
-
-if (viewOnly) {
-
-  document
-    .querySelectorAll(
-      ".edit-btn,.save-btn,.delete-btn"
-    )
-    .forEach(btn => {
-      btn.style.display = "none";
-    });
-
-}
-
-
-if (viewOnly) {
-
-  document
-    .querySelectorAll(
-      "input, textarea, select"
-    )
-    .forEach(field => {
-      field.disabled = true;
-      field.readOnly = true;
-    });
-
-}
-
-const handleNewVisitor = (visitor) => {
-  if (!visitor) return;
-
-  const container = $("visitorsList");
-  if (!container) return;
-
-  const id = visitor._id || visitor.userId || visitor.email;
-  if (!id) return;
-
-  if (visitorIds.has(id)) return;
-  visitorIds.add(id);
-
-  const div = document.createElement("div");
-  div.dataset.visitorId = id;
-
-  const name = document.createElement("strong");
-  name.textContent = visitor.name || "User";
-
-  const headline = document.createElement("p");
-  headline.textContent = visitor.headline || "";
-
-  div.append(name, headline);
-  container.prepend(div);
-
-  const countEl = $("visitorCount");
-  if (countEl) {
-    countEl.innerText = String(visitorIds.size);
-  }
-};
-
-const visitorIds = new Set();
-
-async function loadVisitors() {
-  const container = $("visitorsList");
-  if (!container) return;
-
-  const visitors = await apiGet("/users/visitors").catch(err => {
-    console.error("Failed to load visitors:", err);
-    return null;
-  });
-  if (!visitors) return;
-
-  container.innerHTML = "";
-
-  const fragment = document.createDocumentFragment();
-  visitorIds.clear();
-
-  visitors.forEach(v => {
-    if (!v || !v.user) return;
-
-    const id = v.user._id || v.user.id || v.user.email;
-    if (!id || visitorIds.has(id)) return;
-
-    visitorIds.add(id);
-
-    const div = document.createElement("div");
-    div.dataset.visitorId = id;
-
-    const name = document.createElement("strong");
-    name.textContent = v.user.name || "User";
-
-    const headline = document.createElement("p");
-    headline.textContent = v.user.headline || "";
-
-    div.append(name, headline);
-    fragment.appendChild(div);
-  });
-
-  container.appendChild(fragment);
-
-  const countEl = $("visitorCount");
-  if (countEl) {
-    countEl.innerText = String(visitorIds.size);
-  }
-}
-
-
-function renderSkills(skills) {
-
-  const container =$("skillsList");
-  container.innerHTML =skills.map((s, index) => `
-    <div class="skill-chip">
-      <input value="${escapeHTML(s.name || s)}" onchange="updateSkill(${index}, this.value)">
-      <button onclick="deleteSkill(${index})"> × </button>
-    </div>
-  `).join("");
-}
-
-window.updateSkill = async (index,value) => {
-  if (viewOnly) return;
-  await apiPut(`/users/skills/${index}`,{ value });
-};
-
-window.deleteSkill = async (index) => {
-  if (viewOnly) return;
-  await apiDelete(`/users/skills/${index}`);
-  CURRENT_USER.skills.splice(index,1);
-  renderSkills(CURRENT_USER.skills);
-};
-
-window.addSkill = async () => {
-  if (viewOnly) return;
-  const input = $("skillInput");
-  const skill = input.value.trim();
-  if (!skill) return;
-
-  await apiPost("/users/skills",{ skill });
-  CURRENT_USER.skills.unshift({name: skill});
-  renderSkills(CURRENT_USER.skills);
-  input.value = "";
-};
-
-
-function renderProjects(list){
- const container =$("projectList");
- if(!container) return;
- container.innerHTML = "";
- const fragment =document.createDocumentFragment();
- list.forEach((p,index)=>{
-  const card =document.createElement("div");
-  card.className ="card-item editable-card";
-  const title =document.createElement("input");
-  title.value =p.title || "";
-  title.onchange = () =>updateProject(index,"title",title.value);
-  const desc =document.createElement("textarea");
-  desc.value =p.description || "";
-  desc.onchange = () =>updateProject(index,"description",desc.value);
-  const del =document.createElement("button");
-  del.textContent ="Delete";
-  del.onclick = () =>deleteProject(index);
-  card.append(title,desc,del);
-  fragment.appendChild(card);
- });
- container.appendChild(fragment);
-}
-
-window.updateEducation = async (index,field,value) => {
-  if (viewOnly) return;
-  await apiPut(`/users/education/${index}`,
-    { field, value }
-  );
-};
-
-window.deleteEducation = async (index) => {
-  if (viewOnly) return;
-  await apiDelete(`/users/education/${index}`);
-  CURRENT_USER.education.splice(index,1);
-  renderEducation(CURRENT_USER.education);
-};
-
-window.addEducation = async () => {
-  if (viewOnly) return;
-  const collegeName =$("collegeName").value.trim();
-  const degree =$("degree").value.trim();
-  const result =$("result").value.trim();
-
-  if (
-    !collegeName ||
-    !degree ||
-    !result
-  ) {
-
-    return showToast(
-      "Fill all fields",
-      "error"
-    );
-
   }
 
-  const data = {
-    collegeName,
-    degree,
-    result
-  };
-
-  try {
-    await apiPost("/users/education",data);
-    CURRENT_USER.education.unshift(data);
-    renderEducation(CURRENT_USER.education);
-
-    $("collegeName").value = "";
-    $("degree").value = "";
-    $("result").value = "";
-
-    showToast("Education added","success");
-
-  } catch (err) {
-    console.error(err);
-    showToast("Failed to add education","error");
-
-  }
-
-};
-
-
-function renderEducation(list){
- const container = $("educationList");
- if(!container) return;
- container.innerHTML = "";
- if(!list.length){
-  container.innerHTML = `
-   <p class="empty-state">
-    No education added
-   </p>
-  `;
-
-  return;
- }
-
- const fragment =document.createDocumentFragment();
- list.forEach((e,index)=>{
-  const card =document.createElement("div");
-  card.className ="card-item editable-card";
-  const college =document.createElement("input");
-  college.value =e.collegeName || "";
-  college.placeholder ="College Name";
-  college.addEventListener("change",()=>{
-    updateEducation(
-     index,
-     "collegeName",
-     college.value.trim()
-    );
-   }
-  );
-
-  const degree =document.createElement("input");
-  degree.value =e.degree || "";
-  degree.placeholder ="Degree";
-
-  degree.addEventListener("change",()=>{
-    updateEducation(
-     index,
-     "degree",
-     degree.value.trim()
-    );
-   }
-  );
-
-  const result =document.createElement("input");
-  result.value =e.result || "";
-  result.placeholder ="CGPA / Percentage";
-  result.addEventListener("change",()=>{
-    updateEducation(
-     index,
-     "result",
-     result.value.trim()
-    );
-   }
-  );
-
-  const del =document.createElement("button");
-  del.textContent ="Delete";
-  del.addEventListener("click",()=>{
-    deleteEducation(index);
-   }
-  );
-  card.append(
-   college,
-   degree,
-   result,
-   del
-  );
-
-  fragment.appendChild(card);
-
- });
-
- container.appendChild(fragment);
-
-}
-
-window.addProject = async () => {
-  if (viewOnly) return;
-  const title =$("projectTitle").value.trim();
-  const description =$("projectDesc").value.trim();
-  if (!title || !description) {
-    return showToast("Fill all fields","error"
-    );
-  }
-
-  const data = {title,description};
-  try {
-    await apiPost("/users/projects",data);
-    CURRENT_USER.projects?.unshift(data);
-    renderProjects(CURRENT_USER.projects);
-    $("projectTitle").value = "";
-    $("projectDesc").value = "";
-    showToast("Project added","success");
-  } catch (err) {
-    console.error(err);
-    showToast("Failed to add project","error");
-  }
-};
-
-window.updateProject = async (index,field,value) => {
-  if (viewOnly) return;
-  try {
-
-    await apiPut(
-      `/users/projects/${index}`,
-      { field, value }
-    );
-
-    showToast(
-      "Project updated",
-      "success"
-    );
-
-  } catch (err) {
-
-    console.error(err);
-
-    showToast(
-      "Update failed",
-      "error"
-    );
-
-  }
-
-};
-
-window.deleteProject = async ( index) => {
-
-  try {
-    if (viewOnly) return;
-    await apiDelete(`/users/projects/${index}`);
-    CURRENT_USER.projects.splice(index, 1);
-    renderProjects( CURRENT_USER.projects);
-    showToast("Project deleted", "success");
-  } catch (err) {
-    console.error(err);
-    showToast("Delete failed","error");
-  }
-
-};
-
-
-function renderCertificates(list) {
-
-  $("certificateList").innerHTML =list.map((c, index) => `
-    <div class="card-item editable-card">
-      <input value="${escapeHTML(c.name || "")}" onchange="updateCertificate(${index}, 'name', this.value)">
-      <input value="${escapeHTML(c.organization || "")}" onchange="updateCertificate(${index}, 'organization', this.value)">
-      <button onclick="deleteCertificate(${index})">Delete</button>
-    </div>
-
-  `).join("");
-}
-
-window.updateCertificate = async (index,field,value) => {
-  if (viewOnly) return;
-  await apiPut(`/users/certificates/${index}`,
-    { field, value }
-  );
-};
-
-window.deleteCertificate = async (index) => {
-  if (viewOnly) return;
-  await apiDelete(`/users/certificates/${index}`);
-  CURRENT_USER.certificates.splice(index,1);
-  renderCertificates(CURRENT_USER.certificates);
-};
-
-window.addCertificate = async () => {
-  if (viewOnly) return;
-  const data = {name: $("certName").value,organization: $("certOrg").value};
-  await apiPost("/users/certificates",data);
-  CURRENT_USER.certificates.unshift(data);
-  renderCertificates(CURRENT_USER.certificates);
-
-  $("certName").value = "";
-  $("certOrg").value = "";
-};
-
-const resumeUpload = $("resumeUpload");
-
-if (resumeUpload) {
-  resumeUpload.addEventListener("change",async function () {
-      const file = this.files[0];
-      if (!file) return;
-      const allowedTypes = [
-        "application/pdf",
-        "application/msword",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-      ];
-
-      if (!allowedTypes.includes(file.type)) {
-        return alert("Only PDF or DOC/DOCX files allowed");
-      }
-
-      if (file.size > 5 * 1024 * 1024) {
-        return alert("Resume must be under 5MB");
-      }
-
-      const formData = new FormData();
-      formData.append("resume", file);
-
-      try {
-        const data = await apiRequest("/users/resume",
-          {
-            method: "POST",
-            body: formData
-          }
-        );
-
-        if (!data.resume) {
-          throw new Error(
-            "Resume URL missing"
-          );
-        }
-
-        const resumeLink = $("resumeLink");
-        if (resumeLink) {
-          const resumeUrl =data.resume.startsWith("http")? data.resume: getImageUrl(data.resume, "");
-          resumeLink.href = resumeUrl;
-          resumeLink.innerText ="View Resume";
-          resumeLink.target ="_blank";
-        }
-        alert("✅ Resume uploaded successfully");
-      } catch (err) {
-        console.error("❌ Resume upload failed:",err);
-        alert(err.message ||"Resume upload failed");
-      }
-    }
-  );
-}
-
-let isLoadingFeed = false;
-let lastFeedLoad = 0;
-
-async function loadFeed() {
-  const now = Date.now();
-  if (now - lastFeedLoad < 2000) {
-    return;
-  }
-
-  lastFeedLoad = now;
-
-  if (isLoadingFeed) return;
-  isLoadingFeed = true;
-  const container = $("feedPosts");
-  if (container && !container.dataset.loaded) {
-    container.innerHTML = "<p>Loading feed...</p>";
-  }
-
-  try {
-    const posts = await apiGet("/posts/feed")
-      .catch(err => {
-        console.error("Feed load failed:", err);
-        return null;
-      });
-
-    if (!posts || !container) return;
-
-    const newHash = hashPosts(posts);
-    if (newHash === lastFeedHash) {
+  function renderList(containerId, items, build, emptyText) {
+    const box = $(containerId);
+    if (!box) return;
+    if (!items.length) {
+      box.replaceChildren(h("p", { class: "empty-state" }, emptyText));
       return;
     }
+    box.replaceChildren(...items.map(build));
+  }
 
-    lastFeedHash = newHash;
-    container.innerHTML = "";
-    const fragment = document.createDocumentFragment();
-    const seen = new Set();
-    posts.forEach(post => {
+  // Server lists are addressed by INDEX, so after every add/delete we re-fetch.
+  // (The old code unshift()ed locally; if the server appended, indexes drifted and
+  // "delete #0" removed a different item on the server than the one on screen.)
+  async function refreshMe() {
+    const data = await apiGet("/auth/me");
+    if (!data) throw new Error("Refresh failed");
+    state.me = data.user || data;
+    cacheMe();
+    renderSections(state.me);
+  }
 
-      if (!post || !post._id || seen.has(post._id)) {
-        return;
+  async function saveItemField(resource, index, fieldName, value) {
+    try {
+      await apiPut(`/users/${resource}/${index}`, { field: fieldName, value });
+      showToast("Saved", "success");
+    } catch (err) {
+      report(err, "Couldn't save that change.");
+    }
+  }
+
+  async function removeItem(resource, index, label) {
+    if (state.viewOnly) return;
+    try {
+      await apiDelete(`/users/${resource}/${index}`);
+      await refreshMe();
+      showToast(`${label} deleted`, "success");
+    } catch (err) {
+      report(err, `Couldn't delete that ${label.toLowerCase()}.`);
+    }
+  }
+
+  async function addItem(form, resource, payload, label) {
+    if (state.viewOnly) return;
+    await runForm(form, async () => {
+      try {
+        await apiPost(`/users/${resource}`, payload);
+        await refreshMe();
+        form.reset();
+        showToast(`${label} added`, "success");
+      } catch (err) {
+        report(err, `Couldn't add that ${label.toLowerCase()}.`);
+      }
+    });
+  }
+
+  function deleteButton(label, onClick) {
+    const btn = h("button", { type: "button", class: "delete-btn", "aria-label": `Delete ${label}` }, "Delete");
+    btn.addEventListener("click", onClick);
+    return btn;
+  }
+
+  /* ---------- education ---------- */
+
+  function renderEducation(list) {
+    renderList("educationList", list, (e, i) => {
+      if (state.viewOnly) {
+        return h("div", { class: "card-item editable-card" },
+          h("strong", { class: "item-title" }, e.collegeName || "College"),
+          h("p", { class: "item-meta" }, [e.degree, e.result].filter(Boolean).join(" · ")),
+        );
+      }
+      return h("div", { class: "card-item editable-card" },
+        field("input", e.collegeName, { placeholder: "College name", "aria-label": "College name", maxlength: 120 },
+          (v) => saveItemField("education", i, "collegeName", v)),
+        field("input", e.degree, { placeholder: "Degree", "aria-label": "Degree", maxlength: 120 },
+          (v) => saveItemField("education", i, "degree", v)),
+        field("input", e.result, { placeholder: "CGPA / Percentage", "aria-label": "CGPA or percentage", maxlength: 10 },
+          (v) => saveItemField("education", i, "result", v)),
+        deleteButton(`education: ${e.collegeName || "entry"}`, () => removeItem("education", i, "Education")),
+      );
+    }, "No education added");
+  }
+
+  function addEducation(_e, form) {
+    const collegeName = $("collegeName").value.trim();
+    const degree = $("degree").value.trim();
+    const result = $("result").value.trim();
+    if (!collegeName || !degree || !result) return showToast("Fill all fields.", "error");
+    return addItem(form, "education", { collegeName, degree, result }, "Education");
+  }
+
+  /* ---------- projects ---------- */
+
+  function renderProjects(list) {
+    renderList("projectList", list, (p, i) => {
+      if (state.viewOnly) {
+        return h("div", { class: "card-item editable-card" },
+          h("strong", { class: "item-title" }, p.title || "Project"),
+          h("p", { class: "item-meta" }, p.description || ""),
+        );
+      }
+      return h("div", { class: "card-item editable-card" },
+        field("input", p.title, { placeholder: "Title", "aria-label": "Project title", maxlength: 120 },
+          (v) => saveItemField("projects", i, "title", v)),
+        field("textarea", p.description, { placeholder: "Description", "aria-label": "Project description", maxlength: 500 },
+          (v) => saveItemField("projects", i, "description", v)),
+        deleteButton(`project: ${p.title || "entry"}`, () => removeItem("projects", i, "Project")),
+      );
+    }, "No projects added");
+  }
+
+  function addProject(_e, form) {
+    const title = $("projectTitle").value.trim();
+    const description = $("projectDesc").value.trim();
+    if (!title || !description) return showToast("Fill all fields.", "error");
+    return addItem(form, "projects", { title, description }, "Project");
+  }
+
+  /* ---------- certificates ---------- */
+
+  function renderCertificates(list) {
+    renderList("certificateList", list, (c, i) => {
+      if (state.viewOnly) {
+        return h("div", { class: "card-item editable-card" },
+          h("strong", { class: "item-title" }, c.name || "Certificate"),
+          h("p", { class: "item-meta" }, c.organization || ""),
+        );
+      }
+      return h("div", { class: "card-item editable-card" },
+        field("input", c.name, { placeholder: "Name", "aria-label": "Certificate name", maxlength: 120 },
+          (v) => saveItemField("certificates", i, "name", v)),
+        field("input", c.organization, { placeholder: "Organization", "aria-label": "Issuing organization", maxlength: 120 },
+          (v) => saveItemField("certificates", i, "organization", v)),
+        deleteButton(`certificate: ${c.name || "entry"}`, () => removeItem("certificates", i, "Certificate")),
+      );
+    }, "No certificates added");
+  }
+
+  function addCertificate(_e, form) {
+    const name = $("certName").value.trim();
+    const organization = $("certOrg").value.trim();
+    if (!name) return showToast("Certificate name is required.", "error");
+    return addItem(form, "certificates", { name, organization }, "Certificate");
+  }
+
+  /* ---------- skills ---------- */
+
+  function renderSkills(list) {
+    renderList("skillsList", list, (s, i) => {
+      const name = typeof s === "string" ? s : s?.name ?? "";
+
+      if (state.viewOnly) {
+        return h("span", { class: "skill-chip skill-chip--static" }, name);
       }
 
-      seen.add(post._id);
-
-      const div = document.createElement("div");
-      div.className = "post-card";
-      div.dataset.postId = post._id;
-      const author = post.author?.name || "User";
-      const content = post.content || "";
-      const nameEl = document.createElement("b");
-      nameEl.textContent = author;
-      const contentEl = document.createElement("p");
-      contentEl.textContent = content;
-      div.appendChild(nameEl);
-      div.appendChild(contentEl);
-
-      if (
-        post.image &&
-        typeof post.image === "string"
-      ) {
-
-        const img = document.createElement("img");
-        img.className = "post-image";
-        img.loading = "lazy";
-        img.decoding = "async";
-        img.alt = "Post image";
-        img.onerror = function () {
-          this.onerror = null;
-          this.src = "/images/default-cover.jpg";
-        };
-
-        img.src = getImageUrl(post.image,"/images/default-cover.jpg");
-        div.appendChild(img);
-      }
-
-      const btn = document.createElement("button");
-      btn.className = "like-btn";
-      btn.innerText =`👍 ${post.likes?.length || 0}`;
-      btn.addEventListener("click", () => {
-        likePost(post._id, btn);
+      const input = field("input", name, { "aria-label": `Skill ${i + 1}`, maxlength: 50 }, async (v) => {
+        if (!v) return refreshMe();                   // empty edit: restore the old value
+        try {
+          await apiPut(`/users/skills/${i}`, { value: v });
+          showToast("Saved", "success");
+        } catch (err) {
+          report(err, "Couldn't save that skill.");
+        }
       });
 
-      div.appendChild(btn);
-      fragment.appendChild(div);
-    });
+      const del = h("button", { type: "button", "aria-label": `Remove skill ${name}` }, "×");
+      del.addEventListener("click", () => removeItem("skills", i, "Skill"));
 
-    container.appendChild(fragment);
-    container.dataset.loaded = "true";
-
-  } finally {
-
-    isLoadingFeed = false;
+      return h("div", { class: "skill-chip" }, input, del);
+    }, "No skills added");
   }
-}
 
-window.likePost = async (id,btn) => {
-  if (
-    btn.disabled ||
-    btn.dataset.loading === "true"
-  ) return;
-  btn.dataset.loading = "true";
-  btn.disabled = true;
-  try {
-    await apiPost(`/posts/${id}/like`);
-  } catch (err) {
-    console.error("Like failed:",err);
-  } finally {
-    setTimeout(() => {
-      btn.disabled = false;
-      btn.dataset.loading = "false";
-    }, 500);
+  function addSkill(_e, form) {
+    const skill = $("skillInput").value.trim();
+    if (!skill) return;
+    return addItem(form, "skills", { skill }, "Skill");
   }
-};
 
-const coverUpload = $("coverUpload");
+  /* ================= POSTS ================= */
 
-if (coverUpload) {
-  coverUpload.addEventListener("change", async function () {
-
-    const file = this.files[0];
-
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      return alert("Please upload an image file");
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      return alert("Image must be under 5MB");
-    }
-
-    const formData = new FormData();
-    formData.append("cover", file);
+  async function loadFeed() {
+    const box = $("feedPosts");
+    if (!box) return;
+    box.setAttribute("aria-busy", "true");
 
     try {
+      const posts = await apiGet(POSTS_ENDPOINT);
+      if (!Array.isArray(posts)) throw new Error("Unexpected feed response");
 
-  const data = await apiRequest("/users/cover",
-    {
-      method: "POST",
-      body: formData
+      box.replaceChildren();
+      state.likes.clear();
+      if (!posts.length) box.append(h("p", { class: "empty-state" }, "No posts yet"));
+      posts.forEach((p) => renderPost(p));
+    } catch (err) {
+      console.error("Feed load failed:", err);
+      box.replaceChildren(buildErrorState(loadFeed));
+    } finally {
+      box.setAttribute("aria-busy", "false");
     }
-  );
+  }
 
-  if (!data.cover) {
-    throw new Error(
-      "Cover URL missing"
+  function buildErrorState(onRetry) {
+    const retry = h("button", { type: "button", class: "btn btn--primary btn--sm" }, "Retry");
+    retry.addEventListener("click", onRetry);
+    return h("div", { class: "empty-state" }, h("p", {}, "Couldn't load posts."), retry);
+  }
+
+  function renderPost(post, { prepend = false } = {}) {
+    const id = post?._id;
+    const box = $("feedPosts");
+    if (!id || !box || $(`post-${id}`)) return;       // dedupe (e.g. socket echo of your own post)
+
+    box.querySelector(".empty-state")?.remove();
+
+    state.likes.set(id, {
+      liked: isLikedBy(post, myId()),
+      count: post.likes?.length ?? 0,
+      pending: false,
+    });
+
+    const card = h("article", { class: "post-card", id: `post-${id}`, dataset: { postId: id } },
+      h("strong", { class: "post-author" }, post.author?.name || "User"),
+      h("p", { class: "post-body" }, post.content || ""),
+    );
+
+    if (post.image && typeof post.image === "string") {
+      const img = h("img", { alt: "Post image", loading: "lazy", decoding: "async" });
+      setImage(img, post.image, DEFAULT_COVER);
+      card.append(h("button", { type: "button", class: "post-card__media", "aria-label": "View image full size" }, img));
+    }
+
+    card.append(
+      h("button", { type: "button", class: "like-btn" },
+        h("span", { "aria-hidden": "true" }, "👍"),
+        h("span", { class: "like-count" }, "0"),
+      ),
+    );
+
+    prepend ? box.prepend(card) : box.append(card);
+    paintLike(id);
+  }
+
+  function onFeedClick(e) {
+    const card = e.target.closest(".post-card");
+    if (!card) return;
+    if (e.target.closest(".like-btn")) toggleLike(card.dataset.postId);
+    else if (e.target.closest(".post-card__media")) openImage(card.querySelector("img").src);
+  }
+
+  /* ---------- composer ---------- */
+
+  async function createPost(_e, form) {
+    const textarea = $("postContent");
+    const fileInput = $("postImage");
+    const content = textarea.value.trim();
+    const image = fileInput.files[0];
+
+    if (!content && !image) {
+      showToast("Post cannot be empty.", "error");
+      return textarea.focus();
+    }
+    if (image) {
+      const problem = validateImage(image);
+      if (problem) {
+        fileInput.value = "";
+        return showToast(problem, "error");
+      }
+    }
+
+    const body = new FormData();
+    if (content) body.append("content", content);
+    if (image) body.append("image", image);
+
+    await runForm(form, async () => {
+      try {
+        const post = await apiRequest("/posts", { method: "POST", body, timeout: UPLOAD_TIMEOUT });
+        textarea.value = "";
+        fileInput.value = "";
+        if (post?._id) renderPost(post, { prepend: true });
+        else await loadFeed();
+        showToast("Posted", "success");
+      } catch (err) {
+        report(err, "Couldn't publish your post.");   // draft stays in the box
+      }
+    });
+  }
+
+  /* ---------- likes ---------- */
+
+  function paintLike(postId, { pop = false } = {}) {
+    const s = state.likes.get(postId);
+    const btn = $(`post-${postId}`)?.querySelector(".like-btn");
+    if (!s || !btn) return;
+
+    btn.setAttribute("aria-pressed", String(s.liked));
+    btn.querySelector(".like-count").textContent = s.count;
+
+    if (pop) {
+      btn.classList.add("pop");
+      btn.addEventListener("animationend", () => btn.classList.remove("pop"), { once: true });
+    }
+  }
+
+  async function toggleLike(postId) {
+    const s = state.likes.get(postId);
+    if (!s || s.pending) return;
+
+    const before = { liked: s.liked, count: s.count };
+    s.pending = true;
+    s.liked = !s.liked;                               // optimistic: +1 OR -1
+    s.count += s.liked ? 1 : -1;
+    paintLike(postId, { pop: s.liked });
+
+    try {
+      const res = await apiPost(`/posts/${postId}/like`);
+      if (Array.isArray(res?.likes)) {                // server is the source of truth
+        s.liked = isLikedBy(res, myId());
+        s.count = res.likes.length;
+      }
+    } catch (err) {
+      Object.assign(s, before);                       // rollback
+      report(err, "Couldn't update your like.");
+    } finally {
+      s.pending = false;
+      paintLike(postId);
+    }
+  }
+
+  // Socket update carries absolute values, so no "localUpdate" flag is needed.
+  function applyReaction(post) {
+    const s = state.likes.get(post?._id);
+    if (!s || s.pending) return;
+    s.count = post.likes?.length ?? s.count;
+    s.liked = isLikedBy(post, myId());
+    paintLike(post._id);
+  }
+
+  /* ---------- lightbox ---------- */
+
+  function openImage(src) {
+    const opener = document.activeElement;
+    const overlay = h("div", {
+      class: "lightbox", role: "dialog", "aria-modal": "true",
+      "aria-label": "Image viewer", tabindex: "-1",
+    }, h("img", { src, alt: "Post image, enlarged" }));
+
+    const close = () => {
+      overlay.remove();
+      document.removeEventListener("keydown", onKey);
+      opener?.focus?.();
+    };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+
+    overlay.addEventListener("click", close);
+    document.addEventListener("keydown", onKey);
+    document.body.append(overlay);
+    overlay.focus();
+  }
+
+  /* ================= VISITORS ================= */
+
+  function visitorItem(user, id) {
+    const name = user.name || "User";
+    return h("div", { class: "visitor-item", dataset: { visitorId: id } },
+      user._id
+        ? h("a", { href: `/user/profile.html?id=${encodeURIComponent(user._id)}` }, name)
+        : h("strong", {}, name),
+      user.headline ? h("p", {}, user.headline) : null,
     );
   }
 
-  const img = $("cover-img");
-  if (!img) return;
-  const imageUrl =getImageUrl(data.cover);
-  const newSrc =imageUrl + "?t=" + Date.now();
-  img.style.opacity = "0.5";
-  img.onload = () => {img.style.opacity = "1";};
-  img.onerror = () => {
-    img.onerror = null;
-    img.src ="/images/default-cover.jpg";
-    img.style.opacity = "1";
-  };
-  img.src = newSrc;
-} catch (err) {
-  console.error("❌ Cover upload failed:",err);
-  alert(err.message ||"Cover upload failed");
-}
-
-  });
-}
-
-const profileUpload = $("avatarUpload");
-if (profileUpload) {profileUpload.addEventListener("change",async function () {
-      const file = this.files[0];
-      if (!file) return;
-      if (!file.type.startsWith("image/")) {
-        return alert("Please upload an image file");
-      }
-
-      if (file.size > 5 * 1024 * 1024) {
-        return alert("Image must be under 5MB");
-      }
-
-      const formData = new FormData();
-      formData.append("avatar", file);
-      try {
-        const data = await apiRequest("/users/upload-avatar",{
-            method: "POST",
-            body: formData
-          }
-        );
-
-        if (!data.avatar) {throw new Error("Avatar URL missing"
-  );
-}
-
-        const img = $("profile-img");
-        if (!img) return;
-        const imageUrl =getImageUrl(data.avatar);
-        img.onload = () => {img.style.opacity = "1";};
-        img.onerror = () => {
-          img.onerror = null;
-          img.src ="/images/default-avatar.png";
-        };
-
-        img.style.opacity = "0.5";
-        img.src =imageUrl + "?t=" + Date.now();
-        alert("✅ Profile image uploaded");
-
-      } catch (err) {
-        console.error("❌ Avatar upload failed:",err);
-        alert(err.message ||"Avatar upload failed");
-      }
-    }
-  );
-}
-
-
-async function loadSuggestedUsers() {
-  const container = document.getElementById("suggestedUsers");
-  if (!container) return;
-
-  container.textContent = "Loading suggestions...";
-
-  try {
-    const result = await apiGet("/users/suggestions");
-
-    const users = Array.isArray(result)
-      ? result
-      : result?.users || result?.suggestions || result?.data || [];
-
-    container.replaceChildren();
-
-    if (!users.length) {
-      container.textContent = "No suggestions available.";
-      return;
-    }
-
-    const fragment = document.createDocumentFragment();
-
-    users.forEach((user) => {
-      const userId = user._id || user.id;
-      if (!userId) return;
-
-      const card = document.createElement("div");
-      card.className = "suggestion-item";
-
-      const avatar = document.createElement("img");
-      avatar.className = "suggestion-avatar";
-      avatar.src = getImageUrl(
-        user.avatar || user.profileImage,
-        "/images/default-avatar.png"
-      );
-      avatar.alt = `${user.name || "User"} profile picture`;
-
-      avatar.onerror = () => {
-        avatar.onerror = null;
-        avatar.src = "/images/default-avatar.png";
-      };
-
-      const details = document.createElement("div");
-      details.className = "suggestion-details";
-
-      const name = document.createElement("h4");
-      name.textContent = user.name || "ProConnect Member";
-
-      const headline = document.createElement("p");
-      headline.textContent = user.headline || user.title || "Member";
-
-      const viewButton = document.createElement("a");
-      viewButton.className = "view-profile-btn";
-      viewButton.href =
-        `/user/profile.html?id=${encodeURIComponent(userId)}`;
-      viewButton.textContent = "View Profile";
-
-      const followButton = document.createElement("button");
-      followButton.className = "follow-btn";
-      followButton.type = "button";
-      followButton.textContent = "Follow";
-
-      followButton.addEventListener("click", async () => {
-        if (followButton.disabled) return;
-
-        followButton.disabled = true;
-
-        try {
-          await apiPost(`/users/follow/${encodeURIComponent(userId)}`);
-          followButton.textContent = "Following";
-          showToast("User followed successfully.", "success");
-        } catch (error) {
-          console.error("Follow error:", error);
-          followButton.disabled = false;
-          showToast("Failed to follow user.", "error");
-        }
-      });
-
-      details.append(name, headline);
-      card.append(avatar, details, viewButton, followButton);
-      fragment.appendChild(card);
-    });
-
-    container.appendChild(fragment);
-  } catch (error) {
-    console.error("Load suggestions error:", error);
-    container.textContent = "Unable to load suggestions.";
+  function updateVisitorCount() {
+    setText("visitorCount", String(state.visitorIds.size));
   }
 
-}
+  async function loadVisitors() {
+    const box = $("visitorsList");
+    if (!box) return;
 
-window.followUser = async (id) => {
-  await apiPost(`/users/follow/${id}`);
-  loadSuggestedUsers();
-};
+    try {
+      const visitors = await apiGet("/users/visitors");
+      state.visitorIds.clear();
+      box.replaceChildren();
 
-window.logout = async () => {
-
-    if (window.ProConnectAuth?.logout) {
-        await window.ProConnectAuth.logout();
-        return;
+      for (const v of visitors || []) {
+        const user = v?.user;
+        const id = user?._id || user?.id || user?.email;
+        if (!id || state.visitorIds.has(id)) continue;
+        state.visitorIds.add(id);
+        if (box.children.length < MAX_VISITORS_SHOWN) box.append(visitorItem(user, id));
+      }
+      updateVisitorCount();
+    } catch (err) {
+      console.error("Failed to load visitors:", err);
     }
+  }
 
+  function handleNewVisitor(visitor) {
+    const box = $("visitorsList");
+    const id = visitor?._id || visitor?.userId || visitor?.email;
+    if (!box || !id || state.visitorIds.has(id)) return;
+
+    state.visitorIds.add(id);
+    box.prepend(visitorItem(visitor, id));
+    while (box.children.length > MAX_VISITORS_SHOWN) box.lastElementChild.remove();
+    updateVisitorCount();
+  }
+
+  async function trackProfileVisit(id) {
+    const key = `viewed_${id}_${new Date().toDateString()}`;
+    if (sessionStorage.getItem(key)) return;
+    try {
+      await apiPost(`/users/view/${encodeURIComponent(id)}`);
+      sessionStorage.setItem(key, "true");
+    } catch (err) {
+      console.error("Visitor tracking failed", err);
+    }
+  }
+
+  /* ================= SUGGESTIONS ================= */
+
+  async function loadSuggestedUsers() {
+    const box = $("suggestedUsers");
+    if (!box) return;
+    box.textContent = "Loading suggestions...";
+
+    try {
+      const result = await apiGet("/users/suggestions");
+      const users = Array.isArray(result)
+        ? result
+        : result?.users || result?.suggestions || result?.data || [];
+
+      box.replaceChildren();
+      if (!users.length) {
+        box.textContent = "No suggestions available.";
+        return;
+      }
+
+      for (const user of users) {
+        const id = user._id || user.id;
+        if (!id) continue;
+        box.append(suggestionItem(user, id));
+      }
+    } catch (err) {
+      console.error("Load suggestions error:", err);
+      box.textContent = "Unable to load suggestions.";
+    }
+  }
+
+  function suggestionItem(user, id) {
+    const name = user.name || "ProConnect Member";
+
+    const avatar = h("img", {
+      class: "suggestion-avatar", alt: `${name}'s profile picture`,
+      width: 52, height: 52, loading: "lazy",
+    });
+    setImage(avatar, user.avatar || user.profileImage, DEFAULT_AVATAR);
+
+    const view = h("a", {
+      class: "view-profile-btn",
+      href: `/user/profile.html?id=${encodeURIComponent(id)}`,
+    }, "View profile");
+
+    const follow = h("button", { type: "button", class: "follow-btn", "aria-label": `Follow ${name}` }, "Follow");
+    follow.addEventListener("click", async () => {
+      if (follow.disabled) return;
+      follow.disabled = true;
+      try {
+        await apiPost(`/users/follow/${encodeURIComponent(id)}`);
+        follow.textContent = "Following";
+        showToast("User followed", "success");
+      } catch (err) {
+        follow.disabled = false;
+        report(err, "Couldn't follow this user.");
+      }
+    });
+
+    return h("div", { class: "suggestion-item" },
+      avatar,
+      h("div", { class: "suggestion-details" },
+        h("h3", {}, name),
+        h("p", {}, user.headline || user.title || "Member"),
+      ),
+      h("div", { class: "suggestion-actions" }, view, follow),
+    );
+  }
+
+  /* ================= NOTIFICATIONS ================= */
+
+  async function loadCount() {
+    const badge = $("notificationBadge");
+    if (!badge) return;
+    try {
+      const data = await apiGet("/notifications/unread-count");
+      const n = Number(data?.count) || 0;
+      badge.textContent = n > 99 ? "99+" : String(n);
+      badge.hidden = n <= 0;
+    } catch (err) {
+      console.error("Notification count error:", err);
+    }
+  }
+
+  /* ================= REALTIME ================= */
+
+  // The shared connection is created once by utils/socket.js.
+  const getSocket = () => window.socket || null;
+
+  function connectRealtime() {
+    const socket = getSocket();
+    if (!socket) return;
+
+    // Socket.IO rooms are cleared server-side on disconnect, so re-join on EVERY
+    // connect. (The old `once("connect")` stopped live visitor updates after any blip.)
+    const joinProfile = () => socket.emit("joinProfile", state.me._id);
+
+    // Named handlers, removed individually. The old `socket.off("newPost")` with no
+    // handler removed EVERYONE's listeners for that event, including other scripts'.
+    const handlers = {
+      connect: joinProfile,
+      newPost: (post) => (post?._id ? renderPost(post, { prepend: true }) : loadFeed()),
+      postReactionUpdate: applyReaction,
+      notificationUpdate: loadCount,
+    };
+    if (!state.isOther) handlers.newVisitor = handleNewVisitor;
+
+    for (const [event, fn] of Object.entries(handlers)) socket.on(event, fn);
+    if (socket.connected) joinProfile();
+
+    state.unbindSocket = () => {
+      for (const [event, fn] of Object.entries(handlers)) socket.off(event, fn);
+    };
+  }
+
+  /* ================= SESSION ================= */
+
+  async function logout() {
+    if (window.ProConnectAuth?.logout) {
+      await window.ProConnectAuth.logout();
+      return;
+    }
     window.socket?.disconnect();
     window.clearAuth?.();
     window.location.replace("/auth/login.html");
-
-};
-
-function capitalize(str) {
-  return str.charAt(0).toUpperCase() + str.slice(1);
-}
-
-async function trackProfileVisit(id) {
-  const key =`viewed_${id}_${new Date().toDateString()}`;
-  if (sessionStorage.getItem(key)) {
-    return;
   }
-
-  try {
-    await apiPost(`/users/view/${id}`);
-    sessionStorage.setItem(key, "true");
-  } catch (err) {
-    console.error("Visitor tracking failed",err);
-  }
-}
-
-
-let badge = null;
-document.addEventListener("DOMContentLoaded", async () => {
-  badge = document.getElementById("notificationBadge");
-  try {
-    await requireAuth();
-    await initProfilePage();
-    await loadCount();
-  } catch (err) {
-    console.error(err);
-    window.location ="/auth/login.html";
-  }
-});
-
-async function loadCount() {
-  try {
-    const data = await apiGet("/notifications/unread-count");
-    if (badge) {
-      badge.innerText =data.count > 0? data.count: "";
-    }
-  } catch (err) {
-    console.error("Notification count error:",err);
-  }
-}
-
-
-function cleanupSocket(){
- socket.off("connect");
- socket.off("disconnect");
- socket.off("connect_error");
- socket.off("newPost");
- socket.off("newVisitor");
- socket.off("notificationUpdate");
- socket.off("postReactionUpdate");
-}
-
-window.addEventListener("offline",()=>{showToast("You are offline");});
-window.addEventListener("online",()=>{showToast("Back online","success");});
-
-
-async function safeRequest(fn,fallback = null){
- try{
-  return await fn();
- }catch(err){
-  console.error(err);
-  return fallback;
- }
-}
-
-function updateNetworkStatus(){
- const el =$("networkStatus");
- if(!el) return;
- if(navigator.onLine){
-  el.textContent = "🟢 Online";
- }else{
-  el.textContent ="🔴 Offline";
- }
-}
-
-window.addEventListener("online",updateNetworkStatus);
-window.addEventListener("offline",updateNetworkStatus);
-updateNetworkStatus();
-
-
-function showToast( message,type = "info"){
- const toast =document.createElement("div");
- toast.className =`toast toast-${type}`;
- toast.textContent =message;
- toastContainer.appendChild(toast);
- requestAnimationFrame(() => {toast.classList.add("show");});
- setTimeout(() => {
-  toast.classList.remove("show");
-  setTimeout(() => {toast.remove();},300);
- },3000);
-}
-
-
-function disableProfileEditing() {
-
-  document.querySelectorAll(".edit-btn, .edit-profile-btn").forEach(el => {
-      el.style.display = "none";
-    });
-
-  document.querySelectorAll(".form-inline").forEach(el => {
-      el.style.display = "none";
-    });
-
-
-  const createPostCard = document.querySelector(  ".create-post-card" );
-
-  if (createPostCard) {
-    createPostCard.style.display = "none";
-  }
-
-
-  document.querySelectorAll(  ".editable-card input, .editable-card textarea")
-    .forEach(el => {
-      el.readOnly = true;
-      el.disabled = true;
-    });
-
-  
-  document .querySelectorAll( ".editable-card button").forEach(btn => {
-      btn.style.display = "none";
-    });
-
-  
-  [
-    "avatarUpload",
-    "coverUpload",
-    "resumeUpload"
-  ].forEach(id => {
-    const el =document.getElementById(id);
-
-    if (el) {
-      el.style.display = "none";
-    }
-  });
-
-}
-
-function renderPeopleSuggestions(people) {
-    const container = document.getElementById("peopleSuggestions");
-
-    if (!container) return;
-
-    if (!Array.isArray(people) || people.length === 0) {
-        container.innerHTML = "<p>No suggestions available.</p>";
-        return;
-    }
-
-    container.replaceChildren();
-
-    people.forEach((person) => {
-        const userId = person._id || person.id;
-        if (!userId) return;
-
-        const card = document.createElement("div");
-        card.className = "person-suggestion";
-
-        const img = document.createElement("img");
-        img.src = person.avatar || person.profileImage || "/images/default-avatar.png";
-        img.alt = "";
-        img.onerror = () => {
-            img.onerror = null;
-            img.src = "/images/default-avatar.png";
-        };
-
-        const info = document.createElement("div");
-        info.className = "person-info";
-
-        const name = document.createElement("h4");
-        name.textContent = person.name || "ProConnect Member";
-
-        const headline = document.createElement("p");
-        headline.textContent = person.headline || person.title || "Member";
-
-        info.append(name, headline);
-
-        const actions = document.createElement("div");
-        actions.className = "person-actions";
-
-        const viewButton = document.createElement("a");
-        viewButton.className = "view-profile-btn";
-        viewButton.href = `/user/profile.html?id=${encodeURIComponent(userId)}`;
-        viewButton.textContent = "View Profile";
-
-        const followButton = document.createElement("button");
-        followButton.className = "follow-btn";
-        followButton.textContent = "Follow";
-        followButton.dataset.userId = userId;
-
-        actions.append(viewButton, followButton);
-        card.append(img, info, actions);
-        container.appendChild(card);
-    });
-
-}
+})();

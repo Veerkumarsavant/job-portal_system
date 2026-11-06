@@ -20,7 +20,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script>
 let token = localStorage.getItem("accessToken");
-if (!token) window.location.href = "/auth/login.html";
+if (!token) window.location.href = "../auth/login.html";
 let notifications = [];
 const list = document.getElementById("notificationsList");
 const badge = document.getElementById("notificationBadge");

@@ -1,170 +1,263 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Profile | ProConnect</title>
-<link rel="stylesheet" href="/css/profile.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <title>Profile | ProConnect</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
+  <script src="../js/theme.js"></script>
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/profile.css">
 </head>
 <body>
-<header class="navbar">
-  <h2 class="logo">ProConnect</h2>
-  <nav class="nav-links">
-  <a href="/pages/feed.html">Feed</a>
-  <a href="/pages/jobs.html">Jobs</a>
-  <a href="/user/messages.html">Messages</a>
-  <a href="/user/resume-builder.html">Resume</a>
-</nav>
 
-<div id="networkStatus">
- 🟢 Online
-</div>
+<a class="skip-link" href="#main">Skip to profile</a>
+
+<header class="navbar">
+  <a class="logo" href="../pages/feed.html">ProConnect</a>
+
+  <nav class="nav-links" aria-label="Primary">
+    <a href="../pages/feed.html">Feed</a>
+    <a href="../pages/jobs.html">Jobs</a>
+    <a href="../user/messages.html">Messages</a>
+    <a href="/user/resume-builder.html">Resume</a>
+  </nav>
+
   <div class="nav-actions">
-    <button onclick="location.href='/pages/notifications.html'">🔔</button>
-    <span id="notificationBadge" class="notification-badge"></span>
-    <button class="logout-btn" onclick="logout()">Logout</button>
+    <!-- Hidden until the browser reports it is offline (see bridge snippet) -->
+    <div id="networkStatus" class="network-status" role="status" aria-live="polite" hidden></div>
+
+    <button type="button" id="themeToggle" class="icon-btn" aria-label="Dark mode" aria-pressed="true">
+      <span aria-hidden="true" data-theme-icon>🌙</span>
+    </button>
+
+    <a class="icon-btn" href="/pages/notifications.html" aria-label="Notifications">
+      <span aria-hidden="true">🔔</span>
+      <span id="notificationBadge" class="notification-badge" hidden></span>
+    </a>
+
+    <button type="button" class="logout-btn" data-action="logout">Logout</button>
   </div>
 </header>
-<div class="layout">
- <aside class="sidebar left">
-  <div class="card stat-card">
-    <h4><a href="/pages/connections.html">Connections</a></h4>
-    <span id="connectionCount">0</span>
-  </div>
-   <div class="card stat-card">
-    <button class="primary-btn edit-profile-btn"
-        type="button"
-        onclick="openEdit()">
-  Edit Profile
-</button>
-  </div>
-  <div class="card stat-card">
-    <h4>Profile Visitors</h4><span id="visitorCount">0</span><div id="visitorsList"></div>
-  </div>
-</aside>
-  <main class="main-content">
-<section class="profile-header card">
-  <div class="cover-wrapper">
-    <img id="cover-img" src="/images/default-cover.jpg" alt="Profile cover image" loading="lazy">
-    <button class="edit-cover-btn edit-btn" type="button" aria-label="Change cover image" onclick="document.getElementById('coverUpload').click()">
-      Change Cover
-    </button>
-    <input type="file" id="coverUpload" accept="image/*" hidden>
-  </div>
-  <div class="profile-row">
-    <div class="avatar-wrapper">
-      <img id="profile-img" src="/images/default-avatar.png" alt="Profile avatar" loading="lazy" >
-  <button type="button" class="avatar-edit-btn edit-btn" aria-label="Change profile picture" onclick="document.getElementById('avatarUpload').click()"> ✏️</button>
-      <input type="file" id="avatarUpload" accept="image/*" hidden>
-    </div>
-    <div class="profile-meta">
-      <h2 id="name"> Your Name</h2>
-      <p id="headline"></p>
-      <p id="location"></p>
-    </div>
-    <div class="profile-actions">
-      <button class="primary-btn edit-profile-btn" type="button"onclick="openEdit()">Edit Profile</button>
-    </div>
-  </div>
-</section>
-    <section class="card"> <h3>About</h3> <p id="about"></p></section>
 
-    <section class="card">
-      <h3>Contact</h3>
-      <p>Email: <span id="email"></span></p>
-      <p>Phone: <span id="phone"></span></p>
-      <p>Address: <span id="address"></span></p>
+<div id="toastContainer" class="toast-container" role="status" aria-live="polite"></div>
+
+<div class="layout">
+
+  <!-- ============ LEFT SIDEBAR ============ -->
+  <aside class="sidebar left" aria-label="Network summary">
+    <section class="card stat-card">
+      <h2><a href="/pages/connections.html">Connections</a></h2>
+      <span id="connectionCount">0</span>
     </section>
-    <section class="card">
-      <h3>Education</h3>
+
+    <section id="visitorsCard" class="card stat-card">
+      <h2>Profile visitors</h2>
+      <span id="visitorCount">0</span>
+      <div id="visitorsList"></div>
+    </section>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main id="main" class="main-content">
+
+    <section class="profile-header card" aria-labelledby="name">
+      <div class="cover-wrapper">
+        <img id="cover-img" class="cover-img" src="/images/default-cover.jpg" alt=""
+             width="1200" height="300" decoding="async">
+        <button type="button" class="edit-cover-btn edit-btn"
+                data-trigger="coverUpload">
+          Change cover
+        </button>
+        <input type="file" id="coverUpload" accept="image/*" aria-label="Cover image file" hidden>
+      </div>
+
+      <div class="profile-row">
+        <div class="avatar-wrapper">
+          <img id="profile-img" class="profile-img" src="/images/default-avatar.png" alt="Your profile picture"
+               width="120" height="120" decoding="async">
+          <button type="button" class="avatar-edit-btn edit-btn"
+                  aria-label="Change profile picture" data-trigger="avatarUpload">
+            <span aria-hidden="true">✏️</span>
+          </button>
+          <input type="file" id="avatarUpload" accept="image/*" aria-label="Profile picture file" hidden>
+        </div>
+
+        <div class="profile-meta">
+          <h1 id="name" class="profile-name">Your name</h1>
+          <p id="headline"></p>
+          <p id="location"></p>
+        </div>
+
+        <div class="profile-actions">
+          <button type="button" class="primary-btn edit-profile-btn" data-action="openEdit">
+            Edit profile
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="about-title">
+      <h2 id="about-title">About</h2>
+      <p id="about"></p>
+    </section>
+
+    <section class="card" aria-labelledby="contact-title">
+      <h2 id="contact-title">Contact</h2>
+      <dl class="contact-list">
+        <div><dt>Email</dt><dd id="email"></dd></div>
+        <div><dt>Phone</dt><dd id="phone"></dd></div>
+        <div><dt>Address</dt><dd id="address"></dd></div>
+      </dl>
+    </section>
+
+    <section class="card" aria-labelledby="education-title">
+      <h2 id="education-title">Education</h2>
       <div id="educationList" class="list-container"></div>
 
-      <div class="form-inline">
-        <input id="collegeName" placeholder="College Name">
-        <input id="degree" placeholder="Degree">
-        <input id="result" placeholder="CGPA">
-        <button class="edit-btn" onclick="addEducation()">Add</button>
-      </div>
+      <form class="form-inline" data-action="addEducation" autocomplete="off">
+        <label class="visually-hidden" for="collegeName">College name</label>
+        <input id="collegeName" placeholder="College name" required maxlength="120">
+
+        <label class="visually-hidden" for="degree">Degree</label>
+        <input id="degree" placeholder="Degree" required maxlength="120">
+
+        <label class="visually-hidden" for="result">CGPA</label>
+        <input id="result" placeholder="CGPA" inputmode="decimal" maxlength="10" required>
+
+        <button type="submit" class="btn btn--primary edit-btn">Add</button>
+      </form>
     </section>
 
-    <section class="card">
-      <h3>Projects</h3>
+    <section class="card" aria-labelledby="projects-title">
+      <h2 id="projects-title">Projects</h2>
       <div id="projectList" class="list-container"></div>
-      <div class="form-inline">
-        <input id="projectTitle" placeholder="Title">
-        <input id="projectDesc" placeholder="Description">
-        <button class="edit-btn" onclick="addProject()">Add</button>
-      </div>
+
+      <form class="form-inline" data-action="addProject" autocomplete="off">
+        <label class="visually-hidden" for="projectTitle">Project title</label>
+        <input id="projectTitle" placeholder="Title" required maxlength="120">
+
+        <label class="visually-hidden" for="projectDesc">Project description</label>
+        <input id="projectDesc" placeholder="Description" maxlength="500" required>
+
+        <button type="submit" class="btn btn--primary edit-btn">Add</button>
+      </form>
     </section>
 
-    <section class="card">
-      <h3>Certificates</h3>
+    <section class="card" aria-labelledby="certs-title">
+      <h2 id="certs-title">Certificates</h2>
       <div id="certificateList" class="list-container"></div>
-      <div class="form-inline">
-        <input id="certName" placeholder="Name">
-        <input id="certOrg" placeholder="Organization">
-        <button class="edit-btn" onclick="addCertificate()">Add</button>
-      </div>
+
+      <form class="form-inline" data-action="addCertificate" autocomplete="off">
+        <label class="visually-hidden" for="certName">Certificate name</label>
+        <input id="certName" placeholder="Name" required maxlength="120">
+
+        <label class="visually-hidden" for="certOrg">Issuing organization</label>
+        <input id="certOrg" placeholder="Organization" maxlength="120">
+
+        <button type="submit" class="btn btn--primary edit-btn">Add</button>
+      </form>
     </section>
 
-    <section class="card">
-      <h3>Skills</h3>
+    <section class="card" aria-labelledby="skills-title">
+      <h2 id="skills-title">Skills</h2>
       <div id="skillsList" class="skills-grid"></div>
-      <div class="form-inline">
-        <input id="skillInput" placeholder="Enter skill">
-        <button class="edit-btn" onclick="addSkill()">Add</button>
+
+      <form class="form-inline" data-action="addSkill" autocomplete="off">
+        <label class="visually-hidden" for="skillInput">Skill</label>
+        <input id="skillInput" placeholder="Enter skill" required maxlength="50">
+        <button type="submit" class="btn btn--primary edit-btn">Add</button>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="resume-title">
+      <h2 id="resume-title">Resume</h2>
+      <!-- profile.js should set href when a resume exists; without href this is not a link -->
+      <a id="resumeLink" target="_blank" rel="noopener noreferrer">No resume uploaded</a>
+      <button type="button" class="primary-btn edit-btn" data-trigger="resumeUpload">
+        Upload resume
+      </button>
+      <input type="file" id="resumeUpload" accept=".pdf,.doc,.docx"
+             aria-label="Resume file" hidden>
+    </section>
+
+    <form class="card create-post-card" data-action="createPost" aria-label="Create a post">
+      <label class="visually-hidden" for="postContent">Write a post</label>
+      <textarea id="postContent" placeholder="Share something..." maxlength="3000"></textarea>
+
+      <label class="visually-hidden" for="postImage">Attach an image</label>
+      <input type="file" id="postImage" accept="image/*">
+
+      <button type="submit" class="primary-btn edit-btn">Post</button>
+    </form>
+
+    <section class="feed-section" aria-labelledby="posts-title">
+      <h2 id="posts-title">Recent posts</h2>
+      <div id="feedPosts" class="list-container" aria-busy="true">
+        <p class="loading-feed" role="status">Loading posts...</p>
       </div>
     </section>
 
-    <section class="card">
-      <h3>Resume</h3>
-      <a id="resumeLink" target="_blank">No resume uploaded</a>
-      <button class="primary-btn edit-btn" onclick="document.getElementById('resumeUpload').click()"> Upload Resume</button>
-      <input type="file" id="resumeUpload" accept=".pdf,.doc,.docx" hidden>
-    </section>
-
-    <section class="card create-post-card">
-      <textarea id="postContent" placeholder="Share something..."></textarea>
-      <input type="file" id="postImage" accept="image/*">
-      <button class="primary-btn edit-btn" onclick="createPost()">Post</button>
-    </section>
-    <section class="feed-section">
-  <h3>Recent Posts</h3>
-  <div id="feedPosts" class="list-container">
-    <p class="loading-feed">Loading feed...</p>
-  </div>
-</section>
   </main>
-  <aside class="sidebar right">
-  <div class="suggestions-card">
-    <h3>People you may know</h3>
-    <div id="suggestedUsers">
-      <p>Loading suggestions...</p>
-    </div>
-  </div>
-</aside>
+
+  <!-- ============ RIGHT SIDEBAR ============ -->
+  <aside class="sidebar right" aria-label="Suggestions">
+    <section class="suggestions-card">
+      <h2>People you may know</h2>
+      <div id="suggestedUsers" class="suggestions-list">
+        <p>Loading suggestions...</p>
+      </div>
+    </section>
+  </aside>
 
 </div>
-<div id="editModal" class="modal">
-  <div class="modal-content">
-    <h3>Edit Profile</h3>
-    <input id="editName" placeholder="Name">
-    <input id="editHeadline"placeholder="Headline">
-    <input id="editLocation"placeholder="Location">
-    <input id="editEmail"placeholder="Email">
-    <input id="editPhone"placeholder="Phone">
-    <input id="editAddress"placeholder="Address">
-    <textarea id="editAbout"placeholder="About"></textarea>
+
+<!-- Native <dialog>: focus trap, Esc to close and backdrop come for free -->
+<dialog id="editModal" class="modal" aria-labelledby="editTitle">
+  <form id="editForm" class="modal-content" data-action="saveProfile" autocomplete="on">
+    <h2 id="editTitle">Edit profile</h2>
+
+    <label for="editName">Name</label>
+    <input id="editName" required maxlength="80" autocomplete="name">
+
+    <label for="editHeadline">Headline</label>
+    <input id="editHeadline" maxlength="120">
+
+    <label for="editLocation">Location</label>
+    <input id="editLocation" maxlength="80" autocomplete="address-level2">
+
+    <label for="editEmail">Email</label>
+    <input id="editEmail" type="email" maxlength="120" autocomplete="email">
+
+    <label for="editPhone">Phone</label>
+    <input id="editPhone" type="tel" maxlength="20" autocomplete="tel">
+
+    <label for="editAddress">Address</label>
+    <input id="editAddress" maxlength="200" autocomplete="street-address">
+
+    <label for="editAbout">About</label>
+    <textarea id="editAbout" maxlength="1000"></textarea>
+
     <div class="modal-actions">
-      <button class="primary-btn" onclick="saveProfile()">Save</button>
-      <button onclick="closeEdit()"> Cancel</button>
+      <button type="submit" class="btn btn--primary">Save</button>
+      <button type="button" class="btn btn--ghost" data-action="closeEdit">Cancel</button>
     </div>
-  </div>
-</div>
-<script src="../js/config.js"></script>
-<script src="../js/utils/api.js"></script>
-<script src="../socket.io/socket.io.js"></script>
-<script src="../js/auth.js"></script>
-<script src="../js/profile.js"></script>
+  </form>
+</dialog>
+
+<!-- Absolute paths so the page keeps working if it moves folders.
+     `defer` keeps execution order and runs after parsing. -->
+<script src="/js/config.js" defer></script>
+<script src="/js/utils/api.js" defer></script>
+<script src="/socket.io/socket.io.js" defer></script>
+<script src="/js/utils/socket.js" defer></script>
+<script src="/js/auth.js" defer></script>
+<script src="/js/profile.js" defer></script>
+
 </body>
 </html>

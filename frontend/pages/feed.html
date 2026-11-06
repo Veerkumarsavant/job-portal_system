@@ -10,30 +10,35 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
-  <script src="/js/theme.js"></script>
-  <link rel="stylesheet" href="/css/base.css">
-  <link rel="stylesheet" href="/css/feed.css">
+  <script src="../js/theme.js"></script>
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/feed.css">
 </head>
 <body>
 
 <a class="skip-link" href="#main">Skip to feed</a>
 
 <header class="navbar">
-  <a class="navbar__brand" href="/">ProConnect</a>
+  <a class="navbar__brand" href="../pages/feed.html">ProConnect</a>
 
   <nav aria-label="Primary">
-    <a href="/user/profile.html">Profile</a>
-    <a href="/pages/jobs.html">Jobs</a>
-    <a href="/user/messages.html">Messages</a>
-    <a href="/pages/notifications.html" aria-label="Notifications">
+    <a href="../user/profile.html">Profile</a>
+    <a href="../pages/jobs.html">Jobs</a>
+    <a href="../user/messages.html">Messages</a>
+    <a href="../pages/notifications.html" aria-label="Notifications">
       <span aria-hidden="true">🔔</span>
       <span id="notificationBadge" class="badge" hidden>0</span>
     </a>
   </nav>
 
-  <button type="button" id="navbarLogoutBtn" class="btn btn--danger btn--sm">
-    Logout
-  </button>
+  <div class="nav-actions">
+    <button type="button" id="themeToggle" class="icon-btn" aria-label="Dark mode" aria-pressed="true">
+      <span aria-hidden="true" data-theme-icon>🌙</span>
+    </button>
+    <button type="button" id="navbarLogoutBtn" class="btn btn--danger btn--sm">
+      Logout
+    </button>
+  </div>
 </header>
 
 <!-- Toasts: announced politely by screen readers -->
@@ -57,7 +62,7 @@
       <p id="profileHeadline">No headline added</p>
 
       <div class="profile-actions">
-        <a class="btn btn--primary btn--block" href="/user/profile.html">
+        <a class="btn btn--primary btn--block" href="../user/profile.html">
           View Profile
         </a>
         <button type="button" id="profileLogoutBtn" class="btn btn--danger btn--block">
@@ -95,9 +100,13 @@
 
 </main>
 
-<!-- Classic script first so the `io` global exists; the module runs after parsing -->
-<script src="/socket.io/socket.io.js"></script>
-<script src="/js/feed.js" type="module"></script>
+<!-- Classic scripts, in order. `defer` keeps the order and runs them after parsing. -->
+<script src="/js/config.js" defer></script>
+<script src="/js/utils/api.js" defer></script>
+<script src="/socket.io/socket.io.js" defer></script>
+<script src="/js/utils/socket.js" defer></script>
+<script src="/js/auth.js" defer></script>
+<script src="/js/feed.js" defer></script>
 
 </body>
 </html>

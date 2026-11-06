@@ -1,4 +1,13 @@
+/* ================= BASE: SHARED BY ALL PAGES =================
+   Load order:  base.css  ->  page css (feed.css / profile.css)
+   Rules of the house
+   - IDs are JS hooks only. Style with classes.
+   - Colours come from tokens. No hex or rgba literals in components.
+   - One theme mechanism: toggle `light-mode` on <html> (see theme.js).
+   - Hover effects live inside @media (hover: hover).
+================================================================= */
 
+/* ================= TOKENS ================= */
 :root {
   color-scheme: dark;
 
@@ -374,8 +383,8 @@ input[type="file"] {
 }
 
 /* ================= TOASTS =================
-   Container-based toasts. Legacy body-level `.toast.show` toasts are handled
-   in profile.css until profile.js moves to the container. */
+   Append `<div class="toast toast-success|toast-error">` to a `.toast-container`.
+   The element removes itself after a few seconds (done in JS). */
 .toast-container {
   position: fixed;
   top: calc(var(--nav-h) + 12px);
