@@ -1,265 +1,68 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Notifications | ProConnect</title>
-<link rel="stylesheet" href="/css/notifications.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <title>Notifications | ProConnect</title>
+
+  <script src="/js/theme.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/notifications.css">
 </head>
 <body>
+
+<a class="skip-link" href="#main">Skip to notifications</a>
+
 <header class="navbar">
-  <h2>🔔 Notifications</h2>
-  <div class="nav-right">
-    <span id="notificationBadge" class="notification-badge"></span>
-    <button id="markAllBtn">Mark all read</button>
+  <a class="navbar__brand" href="/pages/feed.html">ProConnect</a>
+
+  <nav aria-label="Primary">
+    <a href="/pages/feed.html">Feed</a>
+    <a href="/pages/jobs.html">Jobs</a>
+    <a href="/user/messages.html">Messages</a>
+    <a href="/user/profile.html">Profile</a>
+  </nav>
+
+  <div class="nav-actions">
+    <button type="button" id="themeToggle" class="icon-btn" aria-label="Dark mode" aria-pressed="true">
+      <span aria-hidden="true" data-theme-icon>🌙</span>
+    </button>
+    <button type="button" id="logoutBtn" class="btn btn--danger btn--sm">Logout</button>
   </div>
 </header>
-<div class="notifications-container" id="notificationsList">
-  <div class="empty-state">No notifications yet 🔔</div>
-</div>
-<script src="/socket.io/socket.io.js"></script>
-<script>
-let token = localStorage.getItem("accessToken");
-if (!token) window.location.href = "../auth/login.html";
-let notifications = [];
-const list = document.getElementById("notificationsList");
-const badge = document.getElementById("notificationBadge");
-async function authFetch(url, options = {}) {
-  let res = await fetch(url, {
-    ...options,
-    headers: {
-      ...options.headers,
-      Authorization: "Bearer " + token
-    }
-  });
-  if (res.status === 401) {
-    const refreshRes = await fetch("/api/auth/refresh", {
-      method: "POST",
-      credentials: "include"
-    });
-    if (!refreshRes.ok) {
-      window.location.href = "/auth/login.html";
-      return;
-    }
-    const data = await refreshRes.json();
-    token = data.accessToken;
-    localStorage.setItem("accessToken", token);
-    reconnectSocket(token);
-    return fetch(url, {
-      ...options,
-      headers: {
-        ...options.headers,
-        Authorization: "Bearer " + token
-      }
-    });
-  }
-  return res;
-}
-async function loadNotifications() {
-  try {
-    list.innerHTML = "<p class='loading'>Loading...</p>";
-    const res = await authFetch("/api/notifications");
-    const data = await res.json();
-    notifications = data.notifications || [];
-    renderNotifications();
-  } catch (err) {
-    console.error("❌ Load error:", err);
-    list.innerHTML = "<div class='empty-state'>Failed ❌</div>";
-  }
-}
-function renderNotifications() {
-  list.innerHTML = "";
-  if (!notifications || notifications.length === 0) {
-    list.innerHTML = "<div class='empty-state'>No notifications 🔔</div>";
-    return;
-  }
-  notifications.forEach(n => {
-    list.appendChild(createNotificationElement(n));
-  });
-}
 
-function createNotificationElement(n) {
-  const div = document.createElement("div");
-  div.className = "notif " + (n.read ? "" : "unread");
-  const left = document.createElement("div");
-  left.className = "notif-left";
-  const avatar = document.createElement("img");
-  avatar.className = "notif-avatar";
-  avatar.src =
-  n.sender?.avatar
-    ? (
-        n.sender.avatar.startsWith("http")
-          ? n.sender.avatar
-          : n.sender.avatar
-      )
-    : "/images/default-avatar.png";
+<div id="toastContainer" class="toast-container" role="status" aria-live="polite"></div>
 
-avatar.onerror = () => {
-  avatar.src = "/images/default-avatar.png";
-};
-  const text = document.createElement("div");
-  text.className = "notif-text";
-  const name = document.createElement("strong");
-name.textContent = n.sender?.name || "Someone";
+<main id="main" class="notifications">
 
-const msg = document.createElement("span");
-msg.textContent = " " + (n.message || "");
+  <div class="notifications__head">
+    <h1>
+      Notifications
+      <span id="notificationBadge" class="badge" hidden>0</span>
+    </h1>
+    <button type="button" id="markAllBtn" class="btn btn--primary btn--sm" disabled>Mark all read</button>
+  </div>
 
-const time = document.createElement("small");
-time.textContent =
-  new Date(n.createdAt).toLocaleString();
+  <!-- loading / empty / error messages -->
+  <div id="notificationsState" class="notifications__state" role="status"></div>
 
-text.appendChild(name);
-text.appendChild(msg);
-text.appendChild(time);
-  left.appendChild(avatar);
-  left.appendChild(text);
-  const actions = document.createElement("div");
-  actions.className = "actions";
-  if (!n.read) {
-    const markBtn = document.createElement("button");
-    markBtn.textContent = "✔";
-    markBtn.onclick = async (e) => {
-      e.stopPropagation();
-      await markOne(n._id);
-    };
-    actions.appendChild(markBtn);
-  }
-  const delBtn = document.createElement("button");
-  delBtn.textContent = "❌";
-  delBtn.onclick = async (e) => {
-    e.stopPropagation();
-    await deleteNotif(n._id);
-  };
-  actions.appendChild(delBtn);
-  div.onclick = () =>
-  openNotification(
-    n._id,
-    n.link || "/notifications.html"
-  );
-  div.appendChild(left);
-  div.appendChild(actions);
-  return div;
-}
-function markLocalRead(id) {
-  const n = notifications.find(n => n._id === id);
-  if (n) n.read = true;
-}
+  <ul id="notificationsList" class="notif-list" aria-live="polite"></ul>
 
-async function openNotification(id, link) {
-  await markOne(id);
-  window.location.href = link || "/notifications.html";
-}
+</main>
 
-async function markOne(id) {
-  const prev = [...notifications];
-  markLocalRead(id);
-  renderNotifications();
-  try {
-    await authFetch(`/api/notifications/read/${id}`, {
-      method: "PUT"
-    });
-  } catch (err) {
-    notifications = prev;
-    renderNotifications();
-  }
-  loadCount();
-}
+<!-- Classic scripts, in order. `defer` keeps the order and runs them after parsing. -->
+<script src="/js/config.js" defer></script>
+<script src="/js/utils/api.js" defer></script>
+<script src="/socket.io/socket.io.js" defer></script>
+<script src="/js/utils/socket.js" defer></script>
+<script src="/js/auth.js" defer></script>
+<script src="/js/notifications.js" defer></script>
 
-async function deleteNotif(id) {
-  const prev = [...notifications];
-  notifications = notifications.filter(n => n._id !== id);
-  renderNotifications();
-  try {
-    await authFetch(`/api/notifications/${id}`, {
-      method: "DELETE"
-    });
-  } catch (err) {
-    notifications = prev;
-    renderNotifications();
-  }
-  loadCount();
-}
-
-async function markAllRead() {
-  const prev = [...notifications];
-  notifications.forEach(n => n.read = true);
-  renderNotifications();
-  try {
-    await authFetch("/api/notifications/read/all", {
-      method: "PUT"
-    });
-  } catch (err) {
-    notifications = prev;
-    renderNotifications();
-  }
-  loadCount();
-}
-
-async function loadCount() {
-  try {
-    const res = await authFetch("/api/notifications/unread-count");
-    const data = await res.json();
-    badge.innerText =
-  data.count > 0
-    ? data.count
-    : "";
-  } catch (err) {
-    console.error(err);
-  }
-}
-const socket = io({
-  auth: { token }
-});
-
-function reconnectSocket(newToken) {
-  socket.disconnect();
-  socket.auth = { token: newToken };
-  socket.connect();
-}
-function showToast(message) {
-
-  const toast = document.createElement("div");
-
-  toast.className = "toast";
-  toast.innerText = message;
-
-  document.body.appendChild(toast);
-
-  setTimeout(() => {
-    toast.remove();
-  }, 3000);
-}
-
-socket.on("notification", (n) => {
-
-  if (notifications.some(x => x._id === n._id)) {
-    return;
-  }
-
-  notifications.unshift(n);
-
-  renderNotifications();
-
-  const unread =
-    notifications.filter(n => !n.read).length;
-
-  badge.innerText = unread || "";
-
-  showToast("🔔 New Notification");
-});
-
-document.getElementById("markAllBtn").onclick = markAllRead;
-loadNotifications();
-loadCount();
-
-
-window.addEventListener(
-  "beforeunload",
-  () => {
-    socket.disconnect();
-  }
-);
-</script>
 </body>
 </html>

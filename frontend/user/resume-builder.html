@@ -1,156 +1,207 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>Advanced Resume Builder | ProConnect</title>
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
-<meta name="description" content="Create professional AI-powered resumes with ATS optimization.">
-<link rel="stylesheet"href="../css/builder.css">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <title>Resume Builder | ProConnect</title>
+  <meta name="description" content="Build a clean resume and check it against a job description.">
+
+  <script src="/js/theme.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/builder.css">
 </head>
 <body>
+
+<a class="skip-link" href="#main">Skip to editor</a>
+
+<div id="toastContainer" class="toast-container" role="status" aria-live="polite"></div>
+
 <div class="builder-app">
-  <aside class="builder-sidebar">
+
+  <aside class="builder-sidebar" aria-label="Site">
     <div>
-      <h2>ProConnect</h2>
-      <nav>
-        <a class="active">Resume Builder</a>
-        <a href="#">Templates</a>
-        <a href="#">Analytics</a>
+      <a class="logo" href="/pages/feed.html">ProConnect</a>
+      <nav aria-label="Primary">
+        <a href="/user/resume-builder.html" aria-current="page">Resume builder</a>
+        <a href="/pages/feed.html">Feed</a>
+        <a href="/user/profile.html">Profile</a>
+        <a href="/pages/jobs.html">Jobs</a>
       </nav>
     </div>
-    <div class="sidebar-footer">
-      <div class="premium-card">
-        <h4>AI Resume Pro</h4>
-        <p>Optimize resumes for recruiters and ATS systems.</p>
-      </div>
+    <div class="premium-card">
+      <h2>ATS check</h2>
+      <p>Paste a job description and see which of its keywords your resume covers.</p>
     </div>
   </aside>
-  <main class="builder-main">
+
+  <div class="builder-main">
+
     <header class="builder-topbar">
       <div class="topbar-left">
-        <strong>AI Resume Builder</strong>
-        <span id="autoSaveStatus" class="status">Saved</span>
-        <span class="status live">🟢 Live Sync</span>
+        <h1>Resume builder</h1>
+        <span id="autoSaveStatus" class="status" role="status">Ready</span>
+        <span id="syncStatus" class="status status--warn" role="status" hidden></span>
       </div>
       <div class="topbar-right">
-        <button id="themeToggle" class="btn-icon" aria-label="Toggle Theme"> 🌙</button>
+        <button type="button" id="themeToggle" class="icon-btn" aria-label="Dark mode" aria-pressed="true">
+          <span aria-hidden="true" data-theme-icon>🌙</span>
+        </button>
       </div>
     </header>
-    <div class="builder-content">
-      <section class="editor-panel">
-        <div class="card">
-          <h3>Personal Information</h3>
-          <input id="nameInput" placeholder="Full Name">
-          <input id="titleInput" placeholder="Professional Title">
-          <input id="emailInput" placeholder="Email">
-          <input id="phoneInput" placeholder="Phone Number">
-          <input id="locationInput" placeholder="Location">
-          <input id="linkedinInput" placeholder="LinkedIn URL">
-          <input id="githubInput"placeholder="GitHub URL">
-        </div>
-        <div class="card">
-          <h3>Professional Summary</h3>
-          <textarea id="summaryInput" rows="5" placeholder="Write professional summary..." aria-label="Professional Summary"></textarea>
-          <button id="rewriteBtn" class="btn-primary" aria-label="Rewrite with AI">🤖 AI Rewrite</button>
-        </div>
-        <div class="card">
-          <h3>Skills</h3>
-          <input id="skillsInput" placeholder="React, Node.js, MongoDB, etc." aria-label="Skills" type="text">
-        </div>
-        <div class="card">
-          <h3>Experience</h3>
+
+    <main id="main" class="builder-content">
+
+      <!-- ============ EDITOR ============ -->
+      <div class="editor-panel">
+
+        <section class="card" aria-labelledby="personal-title">
+          <h2 id="personal-title">Personal information</h2>
+          <label class="visually-hidden" for="nameInput">Full name</label>
+          <input id="nameInput" placeholder="Full name" autocomplete="name" maxlength="80">
+          <label class="visually-hidden" for="titleInput">Professional title</label>
+          <input id="titleInput" placeholder="Professional title" autocomplete="organization-title" maxlength="80">
+          <label class="visually-hidden" for="emailInput">Email</label>
+          <input id="emailInput" type="email" placeholder="Email" autocomplete="email" maxlength="120">
+          <label class="visually-hidden" for="phoneInput">Phone number</label>
+          <input id="phoneInput" type="tel" placeholder="Phone number" autocomplete="tel" maxlength="25">
+          <label class="visually-hidden" for="locationInput">Location</label>
+          <input id="locationInput" placeholder="Location" autocomplete="address-level2" maxlength="80">
+          <label class="visually-hidden" for="linkedinInput">LinkedIn URL</label>
+          <input id="linkedinInput" inputmode="url" placeholder="LinkedIn URL" autocomplete="url" maxlength="200">
+          <label class="visually-hidden" for="githubInput">GitHub URL</label>
+          <input id="githubInput" inputmode="url" placeholder="GitHub URL" autocomplete="url" maxlength="200">
+        </section>
+
+        <section class="card" aria-labelledby="summary-title">
+          <h2 id="summary-title">Professional summary</h2>
+          <label class="visually-hidden" for="summaryInput">Professional summary</label>
+          <textarea id="summaryInput" rows="5" placeholder="Write a short professional summary..." maxlength="1200"></textarea>
+          <div>
+            <!-- Fills in a template sentence from your title and skills. It is not an AI model. -->
+            <button type="button" id="rewriteBtn" class="btn btn--ghost">✍️ Draft a summary</button>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="skills-title">
+          <h2 id="skills-title">Skills</h2>
+          <label class="visually-hidden" for="skillsInput">Skills, separated by commas</label>
+          <input id="skillsInput" type="text" placeholder="React, Node.js, MongoDB, ..." maxlength="600">
+        </section>
+
+        <section class="card" aria-labelledby="experience-title">
+          <h2 id="experience-title">Experience</h2>
           <div id="experienceContainer"></div>
-          <button id="addExperienceBtn" class="btn-primary" aria-label="Add Experience">+ Add Experience</button>
-        </div>
-        <div class="card">
-          <h3>Education</h3>
+          <div><button type="button" id="addExperienceBtn" class="btn btn--ghost">+ Add experience</button></div>
+        </section>
+
+        <section class="card" aria-labelledby="education-title">
+          <h2 id="education-title">Education</h2>
           <div id="educationContainer"></div>
-          <button id="addEducationBtn" class="btn-primary" aria-label="Add Education">+ Add Education</button>
-        </div>
-        <div class="card">
-          <h3>Projects</h3>
+          <div><button type="button" id="addEducationBtn" class="btn btn--ghost">+ Add education</button></div>
+        </section>
+
+        <section class="card" aria-labelledby="projects-title">
+          <h2 id="projects-title">Projects</h2>
           <div id="projectsContainer"></div>
-          <button id="addProjectBtn" class="btn-primary" aria-label="Add Project">+ Add Project</button>
-        </div>
-        <div class="card">
-          <h3>Certifications</h3>
+          <div><button type="button" id="addProjectBtn" class="btn btn--ghost">+ Add project</button></div>
+        </section>
+
+        <section class="card" aria-labelledby="certs-title">
+          <h2 id="certs-title">Certifications</h2>
           <div id="certificationContainer"></div>
-          <button id="addCertificationBtn" class="btn-primary" aria-label="Add Certification">+ Add Certification</button>
-        </div>
-        <div class="card">
-          <h3>ATS Analyzer</h3>
-          <input id="targetRoleInput" placeholder="Target Role">
-          <textarea id="jobDescriptionInput" rows="6" placeholder=" Paste job description here..."></textarea>
-          <button id="analyzeJobBtn" class="btn-primary"> 🎯 Analyze ATS Match
-          </button>
+          <div><button type="button" id="addCertificationBtn" class="btn btn--ghost">+ Add certification</button></div>
+        </section>
+
+        <section class="card" aria-labelledby="ats-title">
+          <h2 id="ats-title">ATS analyzer</h2>
+          <label class="visually-hidden" for="targetRoleInput">Target role</label>
+          <input id="targetRoleInput" placeholder="Target role" maxlength="80">
+          <label class="visually-hidden" for="jobDescriptionInput">Job description</label>
+          <textarea id="jobDescriptionInput" rows="6" placeholder="Paste the job description here..." maxlength="8000"></textarea>
+          <div><button type="button" id="analyzeJobBtn" class="btn btn--primary">🎯 Check keyword match</button></div>
           <div class="ats-score-box">
-            <strong> ATS Match:</strong>
-            <span id="atsMatch"> 0%</span>
+            <strong>Keyword match</strong>
+            <span id="atsMatch">0%</span>
           </div>
-        </div>
-        <div class="card">
-          <h3> AI Cover Letter</h3>
-          <textarea id="coverLetterPreview" rows="8" placeholder=" Generated cover letter..."></textarea>
-          <button id="generateCoverBtn" class="btn-primary">✨ Generate Cover Letter</button>
-        </div>
-        <div class="card">
-          <h3>Upload Resume</h3>
-          <input type="file" id="resumeFile" accept=".pdf,.doc,.docx" aria-label="Upload Resume File">
-          <button id="uploadBtn" class="btn-primary" aria-label="Upload Resume">Upload Resume</button>
-        </div>
-        <div class="card">
-          <h3> Resume Score</h3>
-          <div class="progress-container">
-            <div id="scoreBar"></div>
+          <div id="atsDetails" aria-live="polite"></div>
+        </section>
+
+        <section class="card" aria-labelledby="cover-title">
+          <h2 id="cover-title">Cover letter</h2>
+          <label class="visually-hidden" for="coverLetterPreview">Cover letter</label>
+          <textarea id="coverLetterPreview" rows="8" placeholder="Your cover letter draft appears here..."></textarea>
+          <div class="button-row">
+            <button type="button" id="generateCoverBtn" class="btn btn--primary">✨ Generate draft</button>
+            <button type="button" id="copyCoverBtn" class="btn btn--ghost">Copy</button>
           </div>
-          <p id="scorePercent"> 0%</p>
-        </div>
-        <div class="card">
-          <h3>Quick Actions</h3>
+        </section>
+
+        <section class="card" aria-labelledby="upload-title">
+          <h2 id="upload-title">Import a resume</h2>
+          <p class="hint">PDF or plain text. For a Word file, export it to PDF first. Importing replaces the content you are editing; the current version stays in the timeline.</p>
+          <label class="visually-hidden" for="resumeFile">Resume file</label>
+          <input type="file" id="resumeFile" accept=".pdf,.txt,application/pdf,text/plain">
+          <div><button type="button" id="uploadBtn" class="btn btn--ghost">Import resume</button></div>
+        </section>
+
+        <section class="card" aria-labelledby="score-title">
+          <h2 id="score-title">Resume score</h2>
+          <div class="progress" role="progressbar" aria-labelledby="score-title"
+               aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="scoreTrack">
+            <div id="scoreBar" class="progress__bar"></div>
+          </div>
+          <p id="scorePercent" class="score-text">0%</p>
+        </section>
+
+        <section class="card" aria-labelledby="actions-title">
+          <h2 id="actions-title">Quick actions</h2>
           <div class="quick-actions">
-            <button id="downloadBtn" class="btn-primary">⬇ Download PDF</button>
-            <button id="shareBtn" class="btn-secondary"> 🔗 Share Resume</button>
-            <button id="duplicateResumeBtn" class="btn-secondary">  📄 Duplicate Resume</button>
-            <button id="printResumeBtn" class="btn-secondary">🖨 Print Resume</button>
-            <button id="clearResumeBtn" class="btn-danger">  🗑 Clear Resume</button>
+            <button type="button" id="downloadBtn" class="btn btn--primary">⬇ Download PDF</button>
+            <button type="button" id="shareBtn" class="btn btn--ghost">🔗 Share link</button>
+            <button type="button" id="duplicateResumeBtn" class="btn btn--ghost">📄 Duplicate</button>
+            <button type="button" id="printResumeBtn" class="btn btn--ghost">🖨 Print</button>
+            <button type="button" id="clearResumeBtn" class="btn btn--danger">🗑 Clear</button>
           </div>
-        </div>
-      </section>
-      <section class="preview-panel" aria-label="Resume Preview">
+          <p class="hint">Download opens your browser's print dialog: choose "Save as PDF".</p>
+        </section>
+
+      </div>
+
+      <!-- ============ PREVIEW ============ -->
+      <section class="preview-panel" aria-label="Resume preview">
         <div class="preview-header">
-          <h3>Live Resume Preview</h3>
-          <span class="preview-badge" aria-label="Resume is AI Optimized">AI Optimized</span>
+          <h2>Live preview</h2>
+          <label class="visually-hidden" for="templateSelect">Template</label>
+          <select id="templateSelect">
+            <option value="modern">Modern</option>
+            <option value="classic">Classic</option>
+          </select>
         </div>
-        <div id="resumepreview" class="resume-preview modern" role="region" aria-label="Resume Preview"></div>
-        <div class="card">
-          <h3>Version Timeline</h3>
-          <div id="versionTimeline"><p>No versions yet</p></div>
-        </div>
+
+        <div id="resumepreview" class="resume-preview modern" role="region" aria-label="Resume preview"></div>
+
+        <section class="card" aria-labelledby="versions-title">
+          <h2 id="versions-title">Version timeline</h2>
+          <div id="versionTimeline"><p class="empty-state">No versions yet</p></div>
+        </section>
       </section>
-    </div>
-  </main>
+
+    </main>
+  </div>
 </div>
-<script src="../js/utils/api.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="../js/user/builder.js"></script>
-<script>
 
-const themeToggle =
-  document.getElementById(
-    "themeToggle"
-  );
+<!-- Order matters. `defer` keeps it and runs everything after parsing. -->
+<script src="/js/config.js" defer></script>
+<script src="/js/utils/api.js" defer></script>
+<script src="/js/auth.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+<script src="/js/user/builder.js" defer></script>
 
-if (localStorage.getItem("theme") === "dark") {
-  document.body.classList.add("dark");
-}
-
-themeToggle.onclick = () => {
-  document.body.classList.toggle("dark");
-  localStorage.setItem("theme",document.body.classList.contains("dark")? "dark": "light");
-};
-</script>
 </body>
 </html>
