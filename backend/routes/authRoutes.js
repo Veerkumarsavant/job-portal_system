@@ -3,39 +3,12 @@ const router = express.Router();
 const passport = require("passport");
 const jwt = require("jsonwebtoken");
 const authController = require("../controllers/authController");
-const { loginLimiter } = require("../middleware/rateLimiter") || {};
+const { loginLimiter } = require("../middleware/rateLimiter");
 const { protect } = require("../middleware/authMiddleware");
 const { allowRoles } = require("../middleware/roleMiddleware");
 const User = require("../models/User");
 const crypto = require("crypto");
-const { generateAccessToken, generateRefreshToken } = require("../utils/generateToken");
-
-
-function hashToken(token) {
-    return crypto
-        .createHash("sha256")
-        .update(token)
-        .digest("hex");
-}
-
-async function issueTokens(user, res) {
-
-    const accessToken = generateAccessToken(user);
-    const refreshToken = generateRefreshToken(user);
-
-    user.refreshToken = hashToken(refreshToken);
-
-    await user.save();
-    res.cookie("refreshToken", refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-        path: "/api/auth"
-    });
-
-    return accessToken;
-}
+const {issueTokens,refreshCookieOptions} = require("../utils/issueTokens");
 
 router.get("/admin/dashboard",protect,allowRoles("admin"),
   (req, res) => {
@@ -51,21 +24,31 @@ router.get("/recruiter",protect,allowRoles("recruiter"),
 router.get("/google",passport.authenticate("google", {scope: ["profile", "email"]}));
 
 router.get("/google/callback",
-  passport.authenticate("google", {
-    session: false,
-    failureRedirect: "/auth/login.html"
-  }),
-  (req, res) => {
-    if (!req.user) {
-      return res.redirect("/auth/login.html");
+    passport.authenticate("google", {
+        session: false,
+        failureRedirect: "/auth/login.html"
+    }),
+    async (req, res) => {
+        try {
+            if (!req.user) {
+                return res.redirect("/auth/login.html");
+            }
+
+            const accessToken = await issueTokens(
+                req.user,
+                res
+            );
+
+            return res.redirect(
+                `/auth/success.html?login=success`
+            );
+
+        } catch (error) {
+            console.error("Google OAuth error:", error);
+
+            return res.redirect("/auth/login.html");
+        }
     }
-    const token = jwt.sign(
-      { id: req.user._id },
-      process.env.JWT_SECRET,
-      { expiresIn: "1d" }
-    );
-    res.redirect(`/auth/success.html?token=${token}`);
-  }
 );
 
 router.post("/refresh", async (req, res) => {
@@ -97,18 +80,30 @@ router.post("/refresh", async (req, res) => {
             });
         }
 
-        const incomingHash = hashToken(token);
+        // Hash incoming refresh token
+        const incomingHash = crypto
+            .createHash("sha256")
+            .update(token)
+            .digest("hex");
 
-        if (incomingHash !== user.refreshToken) {
+        // Timing-safe comparison
+        const storedHash = Buffer.from(user.refreshToken, "hex");
+        const receivedHash = Buffer.from(incomingHash, "hex");
+
+        if (
+            storedHash.length !== receivedHash.length ||
+            !crypto.timingSafeEqual(storedHash, receivedHash)
+        ) {
             return res.status(401).json({
                 message: "Refresh token mismatch"
             });
         }
 
-        // Rotate both tokens
+        // Generate new access and refresh tokens
         const accessToken = await issueTokens(user, res);
 
         return res.status(200).json({
+            message: "Token refreshed successfully",
             accessToken
         });
 
@@ -122,18 +117,32 @@ router.post("/refresh", async (req, res) => {
 });
 
 router.get("/me", protect, async (req, res) => {
-  try {
-    const user = await User.findById(req.user.id).select("-password");
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
+    try {
+        const user = await User.findById(req.user._id)
+            .select(
+                "name email avatar cover headline role company skills experience education projects certificates followers following connections isVerified createdAt"
+            )
+            .lean();
+
+        if (!user) {
+            return res.status(404).json({
+                message: "User not found"
+            });
+        }
+
+        return res.status(200).json(user);
+
+    } catch (error) {
+        console.error("Get profile error:", error);
+
+        return res.status(500).json({
+            message: "Server error"
+        });
     }
-    res.json(user);
-  } catch {
-    res.status(500).json({ message: "Server error" });
-  }
 });
+
 router.post("/register", authController.register);
-router.post("/login",loginLimiter || ((req, res, next) => next()),authController.login);
+router.post("/login",loginLimiter,authController.login);
 router.post("/verify-otp", authController.verifyEmailOTP);
 router.post("/forgot-password", authController.forgotPassword);
 router.post("/reset-password", authController.resetPassword);
@@ -161,12 +170,10 @@ router.post("/logout", async (req, res) => {
             }
         }
 
-        res.clearCookie("refreshToken", {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
-            path: "/api/auth"
-        });
+       res.clearCookie(
+    "refreshToken",
+    refreshCookieOptions
+);
 
         return res.json({
             message: "Logged out successfully"

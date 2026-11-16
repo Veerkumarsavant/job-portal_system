@@ -1,5 +1,6 @@
 const path = require("path");
-//const fs = require("fs");
+
+// Load environment variables
 const envPath = path.join(__dirname, ".env");
 require("dotenv").config({ path: envPath });
 const cookieParser = require("cookie-parser");
@@ -13,7 +14,6 @@ const compression = require("compression");
 const { Server } = require("socket.io");
 const notificationSocket = require("./sockets/notificationSocket");
 require("./config/passport");
-const rateLimiter = require("./middleware/rateLimiter");
 const errorHandler = require("./utils/errorHandler");
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
@@ -41,45 +41,74 @@ const allowedOrigins = [
 ];
 
 if (process.env.FRONTEND_URL) {
-    const frontendOrigin = process.env.FRONTEND_URL.replace(/\/$/, "");
+    const frontendOrigin = process.env.FRONTEND_URL
+        .trim()
+        .replace(/\/$/, "");
 
     if (!allowedOrigins.includes(frontendOrigin)) {
         allowedOrigins.push(frontendOrigin);
     }
 }
 
-
+// Cookie parser
 app.use(cookieParser());
+
+// Security
 app.use(helmet({
     contentSecurityPolicy: false
 }));
 
+// Compression
 app.use(compression());
-app.use(express.json({ limit: "10mb" }));
+
+// Request parsers
+app.use(express.json({
+    limit: "10mb"
+}));
 
 app.use(express.urlencoded({
     extended: true,
     limit: "10mb"
 }));
-app.use(
-  cors({
-    origin: allowedOrigins,
+
+// CORS
+app.use(cors({
+    origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin)) {
+            return callback(null, true);
+        }
+
+        return callback(new Error("Not allowed by CORS"));
+    },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true
-  })
-);
+}));
 
+// Disable API caching
 app.use("/api", (req, res, next) => {
-  res.setHeader("Cache-Control", "no-store");
-  next();
+    res.setHeader("Cache-Control", "no-store");
+    next();
 });
 
+// Logging
 app.use(morgan("dev"));
-app.use("/api/auth/login", rateLimiter.loginLimiter);
-app.use(express.static(path.join(__dirname, "../frontend")));
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-app.use("/resumes", express.static(path.join(__dirname, "uploads/resumes")));
+
+// Frontend static files
+app.use(express.static(
+    path.join(__dirname, "../frontend")
+));
+
+// Uploaded files
+app.use("/uploads", express.static(
+    path.join(__dirname, "uploads")
+));
+
+app.use("/resumes", express.static(
+    path.join(__dirname, "uploads/resumes")
+));
+
+// API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/posts", postRoutes);
@@ -94,13 +123,22 @@ app.use("/api/recruiter", recruiterRoutes);
 app.use("/api/messages", messageRoutes);
 app.use("/api/interviews", interviewRoutes);
 app.use("/api/analytics", analyticsRoutes);
+
+// Health check
 app.get("/api/health", (req, res) => {
-  res.json({ status: "ok", service: "ProConnect API" });
+    res.status(200).json({
+        status: "ok",
+        service: "ProConnect API"
+    });
 });
 
+// Error handler
 app.use(errorHandler);
+
+// HTTP server
 const server = http.createServer(app);
 
+// Socket.IO
 const io = new Server(server, {
     cors: {
         origin: allowedOrigins,
@@ -113,27 +151,42 @@ const io = new Server(server, {
 });
 
 notificationSocket(io);
+
 app.set("io", io);
 
-
-
+// Server configuration
 const PORT = process.env.PORT || 5000;
-const MONGO_URI = process.env.MONGO_URI ? process.env.MONGO_URI.trim() : "";
 
+const MONGO_URI = process.env.MONGO_URI
+    ? process.env.MONGO_URI.trim()
+    : "";
 
+// Validate MongoDB URI
 if (!MONGO_URI) {
-  console.error("Missing MONGO_URI environment variable. Exiting.");
-  process.exit(1);
+    console.error("Missing MONGO_URI environment variable.");
+    process.exit(1);
 }
 
-mongoose.connect(MONGO_URI).then(() => {
-    console.log(`MongoDB Connected: ${mongoose.connection.host}`);
+// Connect MongoDB before starting server
+mongoose.connect(MONGO_URI, {
+    serverSelectionTimeoutMS: 10000
+})
+.then(() => {
+    console.log(
+        `MongoDB Connected: ${mongoose.connection.host}`
+    );
 
     server.listen(PORT, () => {
-      console.log(`🚀 Server running on port ${PORT}`);
+        console.log(
+            `🚀 ProConnect Server running on port ${PORT}`
+        );
     });
-  })
-  .catch((err) => {
-    console.error("MongoDB connection error:", err.message);
+})
+.catch((err) => {
+    console.error(
+        "MongoDB connection error:",
+        err.message
+    );
+
     process.exit(1);
-  });
+});

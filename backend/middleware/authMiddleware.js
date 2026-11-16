@@ -1,13 +1,19 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
+const getAccessToken = (req) => {
+    const authHeader = req.headers.authorization;
+
+    if (authHeader?.startsWith("Bearer ")) {
+        return authHeader.slice(7).trim();
+    }
+
+    return req.cookies?.accessToken || null;
+};
+
 const protect = async (req, res, next) => {
     try {
-        const authHeader = req.headers.authorization;
-
-        let token = authHeader?.startsWith("Bearer ")
-            ? authHeader.split(" ")[1]
-            : req.cookies?.accessToken;
+        const token = getAccessToken(req);
 
         if (!token) {
             return res.status(401).json({
@@ -20,14 +26,17 @@ const protect = async (req, res, next) => {
             process.env.JWT_ACCESS_SECRET
         );
 
-        if (decoded.type !== "access" || !decoded.id) {
+        if (
+            decoded.type !== "access" ||
+            !decoded.id
+        ) {
             return res.status(401).json({
                 message: "Invalid access token."
             });
         }
 
         const user = await User.findById(decoded.id)
-            .select("-password -refreshToken -twoFASecret");
+            .select("-password -refreshToken -twoFASecret -emailOTP -otpExpires");
 
         if (!user || !user.isVerified) {
             return res.status(401).json({
@@ -36,7 +45,8 @@ const protect = async (req, res, next) => {
         }
 
         req.user = user;
-        next();
+
+        return next();
 
     } catch (error) {
         if (
@@ -56,6 +66,7 @@ const protect = async (req, res, next) => {
     }
 };
 
+// Role authorization
 const authorize = (...roles) => {
     return (req, res, next) => {
         if (!req.user) {
@@ -70,40 +81,43 @@ const authorize = (...roles) => {
             });
         }
 
-        next();
+        return next();
     };
 };
 
+// Optional authentication
 const optionalAuth = async (req, res, next) => {
     try {
-        const authHeader = req.headers.authorization;
+        const token = getAccessToken(req);
 
-        const token = authHeader?.startsWith("Bearer ")
-            ? authHeader.split(" ")[1]
-            : req.cookies?.accessToken;
-
-        if (!token) return next();
+        if (!token) {
+            return next();
+        }
 
         const decoded = jwt.verify(
             token,
             process.env.JWT_ACCESS_SECRET
         );
 
-        if (decoded.type !== "access" || !decoded.id) {
+        if (
+            decoded.type !== "access" ||
+            !decoded.id
+        ) {
             return next();
         }
 
         const user = await User.findById(decoded.id)
-            .select("-password -refreshToken -twoFASecret");
+            .select("-password -refreshToken -twoFASecret -emailOTP -otpExpires");
 
         if (user?.isVerified) {
             req.user = user;
         }
 
-        next();
+        return next();
 
     } catch (error) {
-        next();
+        // Public routes remain accessible if optional authentication fails.
+        return next();
     }
 };
 

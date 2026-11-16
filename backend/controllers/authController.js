@@ -3,61 +3,41 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const generateResetToken = require("../utils/generateResetToken");
 const User = require("../models/User");
-const { sendOTPEmail,
-  sendPasswordResetEmail
-} = require("../services/emailService");
-
-const {
-    generateAccessToken,
-    generateRefreshToken
-} = require("../utils/generateToken");
+const { sendOTPEmail,sendPasswordResetEmail} = require("../services/emailService");
+const {issueTokens} = require("../utils/issueTokens");
 const { verify2FA } = require("../utils/2fa");
-
-function hashToken(token) {
-    return crypto
-        .createHash("sha256")
-        .update(token)
-        .digest("hex");
-}
-
-async function issueTokens(user, res) {
-    try {
-        // Generate access and refresh tokens
-        const accessToken = generateAccessToken(user);
-        const refreshToken = generateRefreshToken(user);
-
-        // Hash refresh token before storing in MongoDB
-        user.refreshToken = hashToken(refreshToken);
-
-        await user.save();
-
-        // Set refresh token cookie
-        res.cookie("refreshToken", refreshToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "none",
-            maxAge: 7 * 24 * 60 * 60 * 1000,
-            path: "/api/auth"
-        });
-
-        return accessToken;
-
-    } catch (error) {
-        console.error("Issue tokens error:", error);
-        throw error;
-    }
-}
 
 const register = async (req, res) => {
     try {
         const { name, email, password, role } = req.body;
 
-        if (!name || !email || !password) {
+        // Validate input
+        if (
+            typeof name !== "string" ||
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            !name.trim() ||
+            !email.trim() ||
+            !password
+        ) {
             return res.status(400).json({
-                message: "Name, email, and password are required."
+                message: "Valid name, email, and password are required."
             });
         }
 
+        const normalizedName = name.trim();
+        const normalizedEmail = email.trim().toLowerCase();
+
+        // Validate email
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailRegex.test(normalizedEmail)) {
+            return res.status(400).json({
+                message: "Please enter a valid email address."
+            });
+        }
+
+        // Validate password
         const strongPassword =
             password.length >= 8 &&
             /[A-Z]/.test(password) &&
@@ -71,18 +51,20 @@ const register = async (req, res) => {
             });
         }
 
-        const normalizedEmail = email.trim().toLowerCase();
-
+        // Validate role
         const allowedRoles = ["user", "recruiter"];
-
         const selectedRole = role || "user";
 
-        if (!allowedRoles.includes(selectedRole)) {
+        if (
+            typeof selectedRole !== "string" ||
+            !allowedRoles.includes(selectedRole)
+        ) {
             return res.status(400).json({
                 message: "Invalid account type."
             });
         }
 
+        // Check existing user
         let user = await User.findOne({
             email: normalizedEmail
         });
@@ -93,15 +75,17 @@ const register = async (req, res) => {
             });
         }
 
+        // Generate OTP
         const otp = crypto.randomInt(100000, 1000000).toString();
 
         const otpExpires = new Date(
             Date.now() + 10 * 60 * 1000
         );
 
+        // Create or update user
         try {
             if (user) {
-                user.name = name;
+                user.name = normalizedName;
                 user.password = password;
                 user.role = selectedRole;
                 user.emailOTP = otp;
@@ -111,7 +95,7 @@ const register = async (req, res) => {
 
             } else {
                 user = await User.create({
-                    name,
+                    name: normalizedName,
                     email: normalizedEmail,
                     password,
                     role: selectedRole,
@@ -125,10 +109,11 @@ const register = async (req, res) => {
             console.error("REGISTRATION DATABASE ERROR:", dbError);
 
             return res.status(500).json({
-                message: "Unable to create account. Please check database validation."
+                message: "Unable to create account."
             });
         }
 
+        // Send OTP
         try {
             await sendOTPEmail(normalizedEmail, otp);
 
@@ -237,7 +222,6 @@ const resendOTP = async (req, res) => {
     res.status(500).json({ message: "Failed to resend OTP" });
   }
 };
-
 
 const login = async (req, res) => {
     try {
@@ -440,19 +424,33 @@ user.refreshToken = null;
 
 await user.save();
 
-res.clearCookie("refreshToken", refreshCookieOptions);
+res.clearCookie("refreshToken", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "none",
+    path: "/api/auth"
+});
 
         return res.status(200).json({
             message: "Password reset successful."
         });
 
-    } catch (err) {
-        console.error("Password reset error:", err.message);
+    }catch (err) {
+    console.error("Password reset error:", err);
 
+    if (
+        err.name === "TokenExpiredError" ||
+        err.name === "JsonWebTokenError"
+    ) {
         return res.status(400).json({
             message: "Invalid or expired password reset token."
         });
     }
+
+    return res.status(500).json({
+        message: "Password reset failed. Please try again."
+    });
+}
 };
 
 

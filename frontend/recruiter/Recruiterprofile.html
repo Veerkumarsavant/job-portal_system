@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <title>Recruiter Profile | ProConnect</title>
+
+  <script src="/js/theme.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/recruiterprofile.css">
+</head>
+<body>
+
+<a class="skip-link" href="#main">Skip to profile</a>
+
+<header class="navbar">
+  <a class="navbar__brand" href="/recruiter/dashboard.html">ProConnect</a>
+
+  <nav aria-label="Primary">
+    <a href="/recruiter/dashboard.html">Dashboard</a>
+    <a href="/recruiter/job-management.html">Jobs</a>
+    <a href="/recruiter/analytics.html">Analytics</a>
+    <a href="/user/messages.html">Messages</a>
+    <a href="/recruiter/profile.html" aria-current="page">Company</a>
+  </nav>
+
+  <div class="nav-actions">
+    <button type="button" id="themeToggle" class="icon-btn" aria-label="Dark mode" aria-pressed="true">
+      <span aria-hidden="true" data-theme-icon>🌙</span>
+    </button>
+    <a class="icon-btn" href="/pages/notifications.html" aria-label="Notifications"><span aria-hidden="true">🔔</span></a>
+    <button type="button" id="logoutBtn" class="btn btn--danger btn--sm">Logout</button>
+  </div>
+</header>
+
+<div id="toastContainer" class="toast-container" role="status" aria-live="polite"></div>
+
+<main id="main" class="recruiter-page">
+  <h1 class="visually-hidden">Recruiter profile</h1>
+
+  <!-- ============ COMPANY PROFILE ============ -->
+  <form id="profileForm" class="card profile-header" novalidate aria-labelledby="company-title">
+    <h2 id="company-title" class="visually-hidden">Company details</h2>
+
+    <div class="logo-col">
+      <img id="logoPreview" class="company-logo" width="100" height="100" alt="Company logo">
+      <input type="file" id="logoInput" accept="image/png,image/jpeg,image/webp" aria-label="Company logo file" hidden>
+      <button type="button" id="uploadLogoBtn" class="btn btn--ghost btn--sm">Upload logo</button>
+    </div>
+
+    <div class="profile-fields">
+      <div class="field field--wide">
+        <label for="companyName">Company name</label>
+        <input id="companyName" readonly required maxlength="100" autocomplete="organization" placeholder="Not added">
+      </div>
+      <div class="field">
+        <label for="industry">Industry</label>
+        <input id="industry" readonly maxlength="80" placeholder="Not added">
+      </div>
+      <div class="field">
+        <label for="location">Location</label>
+        <input id="location" readonly maxlength="80" autocomplete="address-level2" placeholder="Not added">
+      </div>
+      <div class="field field--wide">
+        <label for="companyWebsite">Website</label>
+        <input id="companyWebsite" readonly inputmode="url" maxlength="200" autocomplete="url" placeholder="Not added">
+      </div>
+      <div class="field field--wide">
+        <label for="aboutText">About the company</label>
+        <textarea id="aboutText" readonly maxlength="2000" placeholder="Not added"></textarea>
+      </div>
+    </div>
+
+    <div class="profile-actions">
+      <button type="button" id="editBtn" class="btn btn--primary">Edit</button>
+      <button type="submit" id="saveBtn" class="btn btn--primary" hidden>Save</button>
+      <button type="button" id="cancelBtn" class="btn btn--ghost" hidden>Cancel</button>
+    </div>
+  </form>
+
+  <!-- ============ STATS ============ -->
+  <section class="card" aria-labelledby="stats-title">
+    <h2 id="stats-title">Application stats</h2>
+    <div class="stats">
+      <div class="stat-box"><p class="stat-box__value" id="statTotal">0</p><p>Total applications</p></div>
+      <div class="stat-box"><p class="stat-box__value" id="statInterviews">0</p><p>Interviews</p></div>
+      <div class="stat-box"><p class="stat-box__value" id="statThird">0</p><p id="statThirdLabel">Not interviewed</p></div>
+    </div>
+  </section>
+
+  <!-- ============ JOBS ============ -->
+  <section class="card" aria-labelledby="jobs-title">
+    <h2 id="jobs-title">Your jobs</h2>
+    <div id="jobsContainer" class="job-list" aria-busy="true"><p class="empty-state">Loading jobs...</p></div>
+  </section>
+
+  <!-- ============ APPLICATIONS ============ -->
+  <section class="card" aria-labelledby="apps-title">
+    <h2 id="apps-title">Recent applications</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="apps-title">
+      <table>
+        <caption class="visually-hidden">Recent applications</caption>
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Job</th>
+            <th scope="col">Status</th>
+            <th scope="col">Resume</th>
+          </tr>
+        </thead>
+        <tbody id="applicationsTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="page-actions">
+    <a class="btn btn--primary" href="/recruiter/job-management.html">+ Post job</a>
+    <a class="btn btn--ghost" href="/recruiter/analytics.html">View analytics</a>
+  </div>
+
+</main>
+
+<!-- Classic scripts, in order. `defer` keeps the order and runs them after parsing. -->
+<script src="/js/config.js" defer></script>
+<script src="/js/utils/api.js" defer></script>
+<script src="/js/auth.js" defer></script>
+<script src="/js/recruiterprofile.js" defer></script>
+
+</body>
+</html>

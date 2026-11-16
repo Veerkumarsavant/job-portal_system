@@ -3,9 +3,7 @@ console.log("🚀 connections.js loaded");
 let socket = null;
 let currentUser = null;
 async function apiGet(url) {
-
   const token =localStorage.getItem("accessToken");
-
   const res = await fetch(`/api${url}`,
     {
       headers: {
@@ -30,9 +28,7 @@ async function apiGet(url) {
 }
 
 async function apiPost(url,body = {}) {
-
   const token =localStorage.getItem("accessToken");
-
   const res = await fetch(`/api${url}`,
     {
       method: "POST",
@@ -60,10 +56,8 @@ async function apiPost(url,body = {}) {
 throw new Error(
   err.message || `HTTP ${res.status}`
 );
-
     
   }
-
   return await res.json();
 }
 

@@ -155,8 +155,14 @@ twoFASecret: {
     default: undefined
 },
 
- emailOTP:String,
- otpExpires:Date,
+emailOTP: {
+    type: String,
+    default: undefined
+},
+otpExpires: {
+    type: Date,
+    default: undefined
+},
  resetPasswordToken:String,
  resetPasswordExpire:Date,
  refreshToken: {

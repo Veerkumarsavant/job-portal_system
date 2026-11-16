@@ -2,57 +2,81 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Job Management | ProConnect</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="../css/job-management.css">
+  <title>Job Management | ProConnect</title>
+  <link rel="stylesheet" href="/css/job-management.css">
+  <link rel="stylesheet" href="/css/a11y.css">
 </head>
 <body>
+
+<a class="skip-link" href="#main">Skip to job management</a>
+
 <div class="recruiter-app">
   <aside class="sidebar">
-    <h2 class="logo">ProConnect</h2>
-    <nav>
-      <a href="interviews.html">Interviews</a>
+    <h2 class="logo" role="presentation">ProConnect</h2>
+    <nav aria-label="Recruiter">
+      <a href="/recruiter/interviews.html">Interviews</a>
       <hr>
-      <a href="dashboard.html">Dashboard</a>
-      <a href="applicants.html">Applicants</a>
-      <a href="job-management.html" class="active">Job Management</a>
-      <a href="analytics.html">Analytics</a>
+      <a href="/recruiter/dashboard.html">Dashboard</a>
+      <a href="/recruiter/applicants.html">Applicants</a>
+      <a href="/recruiter/job-management.html" class="active" aria-current="page">Job Management</a>
+      <a href="/recruiter/analytics.html">Analytics</a>
     </nav>
   </aside>
-  <main class="main">
+
+  <main id="main" class="main">
     <header class="topbar">
-      <h3>Job Management</h3>
-      <button id="logoutBtn" class="btn-secondary" onclick="logout()">Logout</button>
+      <!-- aria-level keeps your existing h3 styling while giving the page a real h1 -->
+      <h3 aria-level="1">Job Management</h3>
+      <button type="button" id="logoutBtn" class="btn-secondary">Logout</button>
     </header>
+
     <section class="content">
+
       <div class="card">
-        <h3>Create Job</h3>
+        <h3 aria-level="2">Create Job</h3>
         <form id="createJobForm">
-          <input id="title" placeholder="Job Title" required>
-          <input id="company" placeholder="Company" required>
-          <input id="location" placeholder="Location" required>
-          <input id="role" placeholder="Role">
-          <textarea id="description" placeholder="Job Description" required></textarea>
-          <input id="skills" placeholder="Skills (React, Node...)">
+          <label class="visually-hidden" for="title">Job title</label>
+          <input id="title" placeholder="Job Title" required maxlength="100">
+          <label class="visually-hidden" for="company">Company</label>
+          <input id="company" placeholder="Company" required maxlength="100" autocomplete="organization">
+          <label class="visually-hidden" for="location">Location</label>
+          <input id="location" placeholder="Location" required maxlength="100">
+          <label class="visually-hidden" for="role">Role</label>
+          <input id="role" placeholder="Role" maxlength="100">
+          <label class="visually-hidden" for="description">Job description</label>
+          <textarea id="description" placeholder="Job Description" required maxlength="5000"></textarea>
+          <label class="visually-hidden" for="skills">Skills, separated by commas</label>
+          <input id="skills" placeholder="Skills (React, Node...)" maxlength="300">
           <div class="row">
-            <input id="salaryMin" placeholder="Min Salary">
-            <input id="salaryMax" placeholder="Max Salary">
+            <label class="visually-hidden" for="salaryMin">Minimum salary</label>
+            <input id="salaryMin" placeholder="Min Salary" inputmode="numeric">
+            <label class="visually-hidden" for="salaryMax">Maximum salary</label>
+            <input id="salaryMax" placeholder="Max Salary" inputmode="numeric">
           </div>
+          <label class="visually-hidden" for="experience">Experience required</label>
           <select id="experience">
             <option value="">Experience</option>
-            <option value="0-2">0-2</option>
-            <option value="2-5">2-5</option>
-            <option value="5+">5+</option>
+            <option value="0-2">0-2 years</option>
+            <option value="2-5">2-5 years</option>
+            <option value="5+">5+ years</option>
           </select>
           <button type="submit" class="btn-primary">Post Job</button>
         </form>
       </div>
+
       <div class="card">
-        <div class="controls">
-          <input id="searchInput" placeholder="Search jobs...">
+        <h3 class="visually-hidden" aria-level="2">Your jobs</h3>
+        <div class="controls" role="search" aria-label="Filter jobs">
+          <label class="visually-hidden" for="searchInput">Search jobs</label>
+          <input id="searchInput" type="search" placeholder="Search jobs...">
+          <label class="visually-hidden" for="skillFilter">Filter by skill</label>
           <input id="skillFilter" placeholder="Filter by skill">
-          <input id="minSalaryFilter" placeholder="Min Salary">
-          <input id="maxSalaryFilter" placeholder="Max Salary">
+          <label class="visually-hidden" for="minSalaryFilter">Minimum salary filter</label>
+          <input id="minSalaryFilter" placeholder="Min Salary" inputmode="numeric">
+          <label class="visually-hidden" for="maxSalaryFilter">Maximum salary filter</label>
+          <input id="maxSalaryFilter" placeholder="Max Salary" inputmode="numeric">
+          <label class="visually-hidden" for="sortSelect">Sort jobs</label>
           <select id="sortSelect">
             <option value="">Sort</option>
             <option value="salaryLow">Salary ↑</option>
@@ -60,68 +84,80 @@
             <option value="newest">Newest</option>
             <option value="experience">Experience</option>
           </select>
-          <button id="clearFiltersBtn">Clear</button>
-          <span id="jobCount"></span>
+          <button type="button" id="clearFiltersBtn">Clear</button>
+          <span id="jobCount" role="status" aria-live="polite"></span>
         </div>
         <div id="jobList" class="job-grid"></div>
         <div id="emptyState" class="hidden empty-state">
           <p>No jobs found</p>
         </div>
       </div>
+
     </section>
   </main>
 </div>
+
+<!-- Edit dialog. Opened and closed by job-management.js (class toggle); modal-a11y.js adds focus handling. -->
 <div id="editModal" class="modal hidden">
-  <div class="modal-content">
-    <h3>Edit Job</h3>
-    <input id="editTitle">
-    <input id="editCompany">
-    <input id="editLocation">
-    <input id="editRole">
-    <textarea id="editDescription"></textarea>
-    <input id="editSkills">
+  <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <h3 id="editModalTitle" aria-level="2">Edit Job</h3>
+    <label class="visually-hidden" for="editTitle">Job title</label>
+    <input id="editTitle" required maxlength="100" placeholder="Job title">
+    <label class="visually-hidden" for="editCompany">Company</label>
+    <input id="editCompany" required maxlength="100" placeholder="Company">
+    <label class="visually-hidden" for="editLocation">Location</label>
+    <input id="editLocation" required maxlength="100" placeholder="Location">
+    <label class="visually-hidden" for="editRole">Role</label>
+    <input id="editRole" maxlength="100" placeholder="Role">
+    <label class="visually-hidden" for="editDescription">Job description</label>
+    <textarea id="editDescription" required maxlength="5000" placeholder="Job description"></textarea>
+    <label class="visually-hidden" for="editSkills">Skills, separated by commas</label>
+    <input id="editSkills" maxlength="300" placeholder="Skills">
     <div class="row">
-      <input id="editSalaryMin">
-      <input id="editSalaryMax">
+      <label class="visually-hidden" for="editSalaryMin">Minimum salary</label>
+      <input id="editSalaryMin" inputmode="numeric" placeholder="Min Salary">
+      <label class="visually-hidden" for="editSalaryMax">Maximum salary</label>
+      <input id="editSalaryMax" inputmode="numeric" placeholder="Max Salary">
     </div>
+    <label class="visually-hidden" for="editExperience">Experience required</label>
     <select id="editExperience">
-      <option value="0-2">0-2</option>
-      <option value="2-5">2-5</option>
-      <option value="5+">5+</option>
+      <option value="0-2">0-2 years</option>
+      <option value="2-5">2-5 years</option>
+      <option value="5+">5+ years</option>
     </select>
     <div class="modal-actions">
-      <button id="saveEditBtn" class="btn-primary">Save</button>
-      <button id="closeModalBtn">Cancel</button>
+      <button type="button" id="saveEditBtn" class="btn-primary">Save</button>
+      <button type="button" id="closeModalBtn" data-modal-cancel>Cancel</button>
     </div>
   </div>
 </div>
+
+<!-- Delete confirmation -->
 <div id="deleteModal" class="modal hidden">
-  <div class="modal-content">
-    <h3>Delete Job</h3>
-    <p>Are you sure?</p>
+  <div class="modal-content" role="alertdialog" aria-modal="true"
+       aria-labelledby="deleteModalTitle" aria-describedby="deleteModalText">
+    <h3 id="deleteModalTitle" aria-level="2">Delete Job</h3>
+    <p id="deleteModalText">Delete this job? This can't be undone.</p>
     <div class="modal-actions">
-      <button id="confirmDeleteBtn" class="btn-danger">Delete</button>
-      <button id="cancelDeleteBtn">Cancel</button>
+      <button type="button" id="confirmDeleteBtn" class="btn-danger">Delete</button>
+      <button type="button" id="cancelDeleteBtn" data-modal-cancel>Cancel</button>
     </div>
   </div>
 </div>
-<div id="toastContainer" class="toast-container"></div>
-<div id="loadingOverlay" class="loading hidden">
-  <div class="spinner"></div>
+
+<div id="toastContainer" class="toast-container" role="status" aria-live="polite"></div>
+
+<div id="loadingOverlay" class="loading hidden" role="status" aria-label="Loading">
+  <div class="spinner" aria-hidden="true"></div>
 </div>
-<script src="../js/config.js"></script>
-<script src="../js/utils/api.js"></script>
-<script src="../js/auth.js"></script>
-<script src="../js/job-management.js"></script>
-<script>
-(async () => {
-  const user = await requireAuth("recruiter");
-  if (!user) return;
-})();
-function logout() {
-  localStorage.removeItem("token");
-  window.location.href = "/index.html";
-}
-</script>
+
+<!-- Absolute paths; `defer` keeps the order. The inline script is gone: see recruiter-guard.js. -->
+<script src="/js/config.js" defer></script>
+<script src="/js/utils/api.js" defer></script>
+<script src="/js/auth.js" defer></script>
+<script src="/js/recruiter-guard.js" defer></script>
+<script src="/js/modal-a11y.js" defer></script>
+<script src="/js/job-management.js" defer></script>
+
 </body>
 </html>
