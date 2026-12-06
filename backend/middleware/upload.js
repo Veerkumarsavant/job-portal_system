@@ -21,14 +21,24 @@ function ensureDir(dir) {
 [avatarDir,coverDir,resumeDir,postDir,voiceDir,logoDir].forEach(ensureDir);
 
 const generateName = (file) => {
-  const ext = path.extname(file.originalname);
-  return (Date.now() +"-" +Math.round(Math.random() * 1e9) +ext);
+    const ext = path.extname(file.originalname).toLowerCase();
+    return `${Date.now()}-${require("crypto").randomUUID()}${ext}`;
 };
 
 const imageFilter = (req, file, cb) => {
-  file.mimetype.startsWith("image/")
-    ? cb(null, true)
-    : cb(new Error("Only images allowed"));
+
+    const allowedTypes = [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/gif"
+    ];
+
+    if (allowedTypes.includes(file.mimetype)) {
+        return cb(null, true);
+    }
+
+    cb(new Error("Unsupported image format"));
 };
 
 function makeImageUpload(dir, sizeMB = 5) {

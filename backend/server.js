@@ -190,3 +190,38 @@ mongoose.connect(MONGO_URI, {
 
     process.exit(1);
 });
+
+
+const fs = require("fs");
+
+app.get("/api/debug/uploads", (req, res) => {
+
+    const uploadDir = path.join(__dirname, "uploads");
+
+    const folders = [
+        "avatars",
+        "posts",
+        "covers",
+        "resumes",
+        "voices",
+        "logos"
+    ];
+
+    const result = {};
+
+    folders.forEach(folder => {
+
+        const folderPath = path.join(uploadDir, folder);
+
+        result[folder] = {
+            exists: fs.existsSync(folderPath),
+
+            files: fs.existsSync(folderPath)
+                ? fs.readdirSync(folderPath).length
+                : 0
+        };
+
+    });
+
+    res.json(result);
+});
