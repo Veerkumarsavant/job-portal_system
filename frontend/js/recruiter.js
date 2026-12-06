@@ -1,5 +1,4 @@
 async function loadDashboard(){
-
  const res = await fetch("/api/recruiter/dashboard",{
   headers:{
    Authorization:`Bearer ${localStorage.getItem("token")}`
@@ -7,7 +6,6 @@ async function loadDashboard(){
  });
 
  const data = await res.json();
-
  const container = document.getElementById("applications");
 
  data.applications.forEach(app=>{

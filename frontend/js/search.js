@@ -1,10 +1,8 @@
 
 const searchInput = document.getElementById("globalSearch");
 const resultsContainer = document.getElementById("searchResults");
-
 let debounceTimer;
 let controller;
-
 let lastQuery = "";
 
 searchInput.addEventListener("input", () => {
