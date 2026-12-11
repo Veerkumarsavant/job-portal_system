@@ -1,7 +1,29 @@
 const Job = require("../models/Job");
+const Application = require("../models/Application");
 const User = require("../models/User");
 const Notification = require("../models/Notification");
 const mongoose = require("mongoose");
+
+const addApplicationCounts = async (jobs) => {
+  const jobIds = jobs.map(job => job._id);
+
+  if (!jobIds.length) {
+    return jobs.map(job => ({ ...job, applicationCount: 0 }));
+  }
+
+  const counts = await Application.aggregate([
+    { $match: { job: { $in: jobIds } } },
+    { $group: { _id: "$job", count: { $sum: 1 } } }
+  ]);
+  const countsByJob = new Map(
+    counts.map(item => [item._id.toString(), item.count])
+  );
+
+  return jobs.map(job => ({
+    ...job,
+    applicationCount: countsByJob.get(job._id.toString()) || 0
+  }));
+};
 
 const createJob = async (req, res) => {
   try {
@@ -75,7 +97,8 @@ const createJob = async (req, res) => {
       createdBy: req.user.id
     });
 
-    if (global.io) {
+    const io = req.app.get("io");
+    if (io) {
       io.emit("jobCreated", job);
     }
 
@@ -165,9 +188,9 @@ const getMyJobs = async (req, res) => {
   try {
     const jobs = await Job.find({
       createdBy: req.user.id
-    }).sort({ createdAt: -1 });
+    }).sort({ createdAt: -1 }).lean();
 
-    res.json(jobs);
+    res.json(await addApplicationCounts(jobs));
 
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -199,30 +222,41 @@ const applyJob = async (req, res) => {
       });
     }
 
-    const alreadyApplied =
-      job.applications.some(
-        app =>
-          app.user.toString() === req.user.id
-      );
+    const existing = await Application.findOne({
+      job: id,
+      applicant: req.user.id
+    });
 
-    if (alreadyApplied) {
+    if (existing) {
       return res.status(400).json({
         message: "Already applied"
       });
     }
 
-    job.applications.push({
-      user: req.user.id,
-      status: "applied",
-      appliedAt: new Date()
+    const application = await Application.create({
+      job: id,
+      applicant: req.user.id,
+      status: "applied"
     });
 
-    await job.save();
+    const io = req.app.get("io");
+    if (io) {
+      const payload = {
+        _id: application._id,
+        applicant: req.user,
+        status: application.status,
+        job: id
+      };
+      io.to(job.createdBy.toString()).emit("newApplicant", payload);
+      io.to(req.user.id).emit("applicationSubmitted", {
+        jobId: id,
+        status: application.status
+      });
+    }
 
-    res.json({
+    res.status(201).json({
       message: "Applied successfully",
-      applicationCount:
-        job.applications.length
+      applicationCount: await Application.countDocuments({ job: id })
     });
 
   } catch (err) {
@@ -231,6 +265,12 @@ const applyJob = async (req, res) => {
       "APPLY JOB ERROR:",
       err
     );
+
+    if (err.code === 11000) {
+      return res.status(400).json({
+        message: "Already applied"
+      });
+    }
 
     res.status(500).json({
       message: err.message
@@ -310,11 +350,7 @@ const getJobApplicants = async (req, res) => {
       });
     }
 
-    const job = await Job.findById(jobId)
-      .populate(
-        "applications.user",
-        "name email headline profilePicture"
-      );
+    const job = await Job.findById(jobId);
 
     if (!job) {
       return res.status(404).json({
@@ -322,7 +358,6 @@ const getJobApplicants = async (req, res) => {
       });
     }
 
-    // Optional: allow only the recruiter who created the job
     if (
       job.createdBy.toString() !==
       req.user.id
@@ -332,10 +367,16 @@ const getJobApplicants = async (req, res) => {
       });
     }
 
-    const applicants = job.applications.map(app => ({
-      user: app.user,
+    const applications = await Application.find({ job: jobId })
+      .populate("applicant", "name email headline avatar resume")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const applicants = applications.map(app => ({
+      _id: app._id,
+      user: app.applicant,
       status: app.status,
-      appliedAt: app.appliedAt
+      appliedAt: app.createdAt
     }));
 
     res.json(applicants);
@@ -366,11 +407,7 @@ const rankJobApplicants = async (req, res) => {
       });
     }
 
-    const job = await Job.findById(id)
-      .populate(
-        "applications.user",
-        "name email headline skills"
-      );
+    const job = await Job.findById(id);
 
     if (!job) {
       return res.status(404).json({
@@ -387,7 +424,11 @@ const rankJobApplicants = async (req, res) => {
       });
     }
 
-    const ranked = job.applications.map(app => {
+    const applications = await Application.find({ job: id })
+      .populate("applicant", "name email headline skills")
+      .lean();
+
+    const ranked = applications.map(app => {
 
       let score = 50;
 
@@ -405,6 +446,7 @@ const rankJobApplicants = async (req, res) => {
           break;
 
         case "hired":
+        case "accepted":
           score = 100;
           break;
 
@@ -414,7 +456,10 @@ const rankJobApplicants = async (req, res) => {
       }
 
       return {
-        ...app.toObject(),
+        _id: app._id,
+        user: app.applicant,
+        status: app.status,
+        appliedAt: app.createdAt,
         score
       };
     });
@@ -596,12 +641,31 @@ const getMatchedJobs = async (req, res) => {
 const notifyJobMatch = async (req, res) => {
   try {
     const { userId } = req.body;
+    const { id } = req.params;
+
+    if (
+      !mongoose.Types.ObjectId.isValid(id) ||
+      !mongoose.Types.ObjectId.isValid(userId)
+    ) {
+      return res.status(400).json({
+        message: "Valid job and user IDs are required"
+      });
+    }
+
+    const job = await Job.findById(id).select("createdBy title");
+    if (!job) {
+      return res.status(404).json({ message: "Job not found" });
+    }
+    if (job.createdBy.toString() !== req.user.id) {
+      return res.status(403).json({ message: "Not authorized" });
+    }
 
     await Notification.create({
       recipient: userId,
       sender: req.user.id,
-      type: "job",
-      message: "New job matches your skills"
+      type: "job_post",
+      message: `New job match: ${job.title}`,
+      link: `/pages/jobs.html?job=${id}`
     });
 
     res.json({ message: "Notification sent" });
@@ -614,27 +678,26 @@ const notifyJobMatch = async (req, res) => {
 
 const getMyApplications = async (req, res) => {
   try {
-    const jobs = await Job.find({
-      "applications.user": req.user.id
-    }).populate("createdBy", "name");
+    const applications = await Application.find({
+      applicant: req.user.id
+    })
+      .populate("job", "title company location role")
+      .sort({ createdAt: -1 })
+      .lean();
 
-    const applications = jobs.flatMap(job =>
-      job.applications
-        .filter(app => app.user.toString() === req.user.id)
-        .map(app => ({
-          job: {
-            id: job._id,
-            title: job.title,
-            company: job.company,
-            location: job.location,
-            role: job.role
-          },
-          status: app.status || "Applied",
-          appliedAt: app.appliedAt
-        }))
-    );
-
-    res.json(applications);
+    res.json(applications
+      .filter(application => application.job)
+      .map(application => ({
+        job: {
+          id: application.job._id,
+          title: application.job.title,
+          company: application.job.company,
+          location: application.job.location,
+          role: application.job.role
+        },
+        status: application.status,
+        appliedAt: application.createdAt
+      })));
 
   } catch (err) {
     console.error(err);
@@ -675,7 +738,8 @@ const deleteJob = async (req, res) => {
 
     await job.deleteOne();
 
-    if (global.io) {
+    const io = req.app.get("io");
+    if (io) {
       io.emit("jobDeleted", id);
     }
 
@@ -775,7 +839,8 @@ const updateJob = async (req, res) => {
     await job.save();
 
     // Emit before response
-    if (global.io) {
+    const io = req.app.get("io");
+    if (io) {
       io.emit("jobUpdated", job);
     }
 
@@ -800,7 +865,8 @@ const getRecruiterJobs = async (req, res) => {
     const jobs = await Job.find({
       createdBy: req.user.id
     })
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     const totalJobs = jobs.length;
 
@@ -808,9 +874,9 @@ const getRecruiterJobs = async (req, res) => {
       job => job.status === "active"
     ).length;
 
-    const totalApplicants = jobs.reduce(
-      (sum, job) =>
-        sum + (job.applications?.length || 0),
+    const jobsWithCounts = await addApplicationCounts(jobs);
+    const totalApplicants = jobsWithCounts.reduce(
+      (sum, job) => sum + job.applicationCount,
       0
     );
 
@@ -818,7 +884,7 @@ const getRecruiterJobs = async (req, res) => {
       totalJobs,
       activeJobs,
       totalApplicants,
-      jobs
+      jobs: jobsWithCounts
     });
 
   } catch (err) {
@@ -842,6 +908,7 @@ const updateApplicationStatus = async (req, res) => {
       "applied",
       "reviewing",
       "shortlisted",
+      "accepted",
       "hired",
       "rejected"
     ];
@@ -879,11 +946,16 @@ const updateApplicationStatus = async (req, res) => {
       });
     }
 
-    const application =
-      job.applications.find(
-        app =>
-          app.user.toString() === userId
-      );
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        message: "Invalid user ID"
+      });
+    }
+
+    const application = await Application.findOne({
+      job: jobId,
+      applicant: userId
+    });
 
     if (!application) {
       return res.status(404).json({
@@ -893,22 +965,26 @@ const updateApplicationStatus = async (req, res) => {
 
     application.status = status;
 
-    await job.save();
+    application.status = status;
+    await application.save();
 
-    // Create notification
     await Notification.create({
       recipient: userId,
       sender: req.user.id,
-      type: "job",
-      message: `Your application status has been updated to ${status}`
+      type: "job_application",
+      message: `Your application status has been updated to ${status}`,
+      link: "/pages/my-jobs.html"
     });
 
-    if (global.io) {
-      io.emit("applicationStatusUpdated", {
+    const io = req.app.get("io");
+    if (io) {
+      const payload = {
         jobId,
         userId,
         status
-      });
+      };
+      io.to(userId).emit("applicationStatusUpdated", payload);
+      io.to(req.user.id).emit("applicationStatusUpdated", payload);
     }
 
     res.json({

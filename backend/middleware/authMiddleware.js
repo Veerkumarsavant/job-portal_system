@@ -44,6 +44,12 @@ const protect = async (req, res, next) => {
             });
         }
 
+        if (user.status === "suspended") {
+            return res.status(403).json({
+                message: "Account suspended."
+            });
+        }
+
         req.user = user;
 
         return next();
@@ -109,7 +115,7 @@ const optionalAuth = async (req, res, next) => {
         const user = await User.findById(decoded.id)
             .select("-password -refreshToken -twoFASecret -emailOTP -otpExpires");
 
-        if (user?.isVerified) {
+        if (user?.isVerified && user.status !== "suspended") {
             req.user = user;
         }
 

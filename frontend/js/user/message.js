@@ -244,28 +244,12 @@ async function openChat(user) {
   }
 
   messages.forEach(msg => {
-    console.log("MESSAGE:", msg);
-
-    if (msg.image) {
-
-      appendImageMessage(
-        msg.image,
-        msg.sender?._id === currentUserId
-          ? "outgoing"
-          : "incoming"
-      );
-
-    } else {
-
-      appendMessage(
-        msg.text,
-        msg.sender?._id === currentUserId
-          ? "outgoing"
-          : "incoming"
-      );
-
-    }
-
+    renderChatMessage(
+      msg,
+      (msg.sender?._id || msg.sender) === currentUserId
+        ? "outgoing"
+        : "incoming"
+    );
   });
 
 }
@@ -338,54 +322,54 @@ async function sendMessage() {
 
 }
 
-socket.on("receiveMessage", msg => {
+socket.on("newMessage", msg => {
   const senderId = msg.sender?._id || msg.sender;
-  const preview = document.querySelector(
-    `[data-userid="${senderId}"] .conv-message`
-  );
+  const receiverId = msg.receiver?._id || msg.receiver;
+  const otherUserId = senderId === currentUser?._id
+    ? receiverId
+    : senderId;
+  if (!otherUserId) return;
+  const image = getMessageImage(msg);
+  const preview = document.querySelector(`[data-userid="${otherUserId}"] .conv-message`);
 
   if (preview) {
-    preview.innerText = msg.image ? "📷 Image" : msg.text;
+    preview.innerText = image ? "📷 Image" : (msg.text || "Attachment");
   }
-  const item = document.querySelector(`[data-userid="${senderId}"]`);
+  const item = document.querySelector(`[data-userid="${otherUserId}"]`);
 
   if (item) {
     const parent = item.parentElement;
     parent.prepend(item);
   }
 
-  if (
-    senderId === activeChatUser
-  ) {
-
-    if (msg.image) {
-
-      appendImageMessage(
-        msg.image,
-        "incoming"
-      );
-
-    } else {
-
-      appendMessage(
-        msg.text,
-        "incoming"
-      );
-
-    }
-
-  } else {
-
-    unreadCounts[senderId] =
-      (unreadCounts[senderId] || 0)
-      + 1;
-
-    updateBadge(senderId);
-
+  if (senderId === currentUser?._id) {
+    return;
   }
 
+  if (otherUserId === activeChatUser) {
+    renderChatMessage(msg, "incoming");
+    return;
+  }
+
+  unreadCounts[otherUserId] = (unreadCounts[otherUserId] || 0) + 1;
+  updateBadge(otherUserId);
+});
+
+function getMessageImage(message) {
+  return message.image || message.attachments?.find(path =>
+    /\.(png|jpe?g|gif|webp)$/i.test(path)
+  );
 }
-);
+
+function renderChatMessage(message, type) {
+  const image = getMessageImage(message);
+  if (image) {
+    appendImageMessage(image, type);
+    return;
+  }
+
+  appendMessage(message.text || "Attachment", type);
+}
 
 function escapeHTML(text) {
   const div = document.createElement("div");

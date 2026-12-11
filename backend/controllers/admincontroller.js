@@ -17,7 +17,7 @@ exports.getUsers = async (req, res) => {
     }
     const total = await User.countDocuments(query);
     const users = await User.find(query)
-      .select("-password")
+      .select("name email role isVerified status createdAt")
       .skip((page - 1) * limit)
       .limit(Number(limit))
       .sort({ createdAt: -1 });
@@ -44,14 +44,20 @@ exports.updateUser = async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.params.id,
       { status },
-      { new: true }
+      { new: true, runValidators: true }
     );
     if (!user) {
       return res.status(404).json({
         message: "User not found"
       });
     }
-    res.json(user);
+    res.json({
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      status: user.status
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({
@@ -74,7 +80,7 @@ exports.deleteUser = async (req, res) => {
 exports.getJobs = async (req, res) => {
   try {
     const jobs = await Job.find()
-      .populate("recruiter", "name");
+      .populate("createdBy", "name");
     res.json(jobs);
   } catch (err) {
     res.status(500).json({

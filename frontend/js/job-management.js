@@ -205,7 +205,7 @@ function createJobCard(job) {
 
     <p>
       <strong>Applicants:</strong>
-      ${job.applications?.length || 0}
+      ${job.applicationCount || 0}
     </p>
 
     <p>${job.description || ""}</p>

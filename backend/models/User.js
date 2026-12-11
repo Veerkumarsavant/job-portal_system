@@ -131,6 +131,12 @@ const userSchema = new mongoose.Schema({
   enum:["user","recruiter","admin"],
   default:"user"
  },
+
+ status: {
+  type: String,
+  enum: ["active", "suspended"],
+  default: "active"
+ },
  
  companyName: { type: String, default: "" },
 industry: { type: String, default: "" },

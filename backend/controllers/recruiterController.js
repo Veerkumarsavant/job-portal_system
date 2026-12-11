@@ -311,10 +311,11 @@ const updateApplicationStatus =async (req, res) => {
 
     const notificationMessage =statusMessages[status] ||`Application updated to ${status}`;
     await Notification.create({
-      user:application.applicant._id,
-      type:"application_status",
-      message:notificationMessage,
-      createdAt:new Date()
+      recipient: application.applicant._id,
+      sender: req.user.id,
+      type: "job_application",
+      message: notificationMessage,
+      link: "/pages/my-jobs.html"
     });
 
     const io =req.app.get("io");
@@ -334,8 +335,7 @@ const updateApplicationStatus =async (req, res) => {
       ).emit(
         "newNotification",
         {
-          type:
-            "application_status",
+          type: "job_application",
 
           message:
             notificationMessage

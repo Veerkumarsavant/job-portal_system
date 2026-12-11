@@ -151,6 +151,7 @@ cd job-portal_system
 ## 📦 Install Dependencies
 
 ```bash
+cd backend
 npm install
 ```
 
@@ -158,19 +159,32 @@ npm install
 
 ## 🔑 Configure Environment Variables
 
-Create a `.env` file in the root directory:
+Create `backend/.env`:
 
 ```env
 PORT=5000
 MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=your_secret_key
-EMAIL_USER=your_email
-EMAIL_PASS=your_email_password
+JWT_SECRET=your_password_reset_secret
+JWT_ACCESS_SECRET=your_access_token_secret
+JWT_REFRESH_SECRET=your_refresh_token_secret
+CLIENT_URL=http://localhost:5000
+RESEND_API_KEY=your_resend_api_key
+EMAIL_FROM=your_verified_sender_address
 ```
 
 ---
 
+### Existing database upgrade
+
+Back up the database and stop the existing server before upgrading an existing deployment. From the `backend` directory, run the idempotent migration to move embedded job applications into the `applications` collection:
+
+```bash
+npm run migrate:applications
+```
+
 ## ▶️ Run Development Server
+
+Run this from the `backend` directory:
 
 ```bash
 npm start

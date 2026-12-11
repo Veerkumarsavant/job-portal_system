@@ -251,6 +251,11 @@ const login = async (req, res) => {
             });
         }
 
+        if (user.status === "suspended") {
+            return res.status(403).json({
+                message: "Account suspended."
+            });
+        }
 
         const isPasswordValid = await bcrypt.compare(
     password,
@@ -312,6 +317,7 @@ const verify2FALogin = async (req, res) => {
         if (
             !user ||
             !user.isVerified ||
+            user.status === "suspended" ||
             !user.is2FAEnabled ||
             !user.twoFASecret
         ) {

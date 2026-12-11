@@ -139,6 +139,12 @@ const createResume = async (req, res) => {
         }
       });
 
+      if (req.body.isPublic === true && !resume.publicSharingEnabledAt) {
+        resume.publicSharingEnabledAt = new Date();
+      } else if (req.body.isPublic === false) {
+        resume.publicSharingEnabledAt = undefined;
+      }
+
       await resume.save();
     } else {
       const allowedFields = [
@@ -170,6 +176,11 @@ const createResume = async (req, res) => {
         ...resumeData,
         user: userId
       });
+
+      if (req.body.isPublic === true) {
+        resume.publicSharingEnabledAt = new Date();
+        await resume.save();
+      }
     }
 
     // Generate AI analysis when an API key is configured.
@@ -236,7 +247,11 @@ const getResume = async (req, res) => {
 
     res.json({
       success: true,
-      data: resume
+      data: {
+        ...resume.toObject(),
+        isPublic: resume.isPublic === true &&
+          Boolean(resume.publicSharingEnabledAt)
+      }
     });
 
   } catch (err) {
@@ -308,7 +323,8 @@ const updateResume = async (req, res) => {
   "experience",
   "education",
   "projects",
-  "certifications"
+  "certifications",
+  "isPublic"
 ];
 
 const updates = {};
@@ -318,7 +334,20 @@ allowedFields.forEach(field => {
     updates[field] = req.body[field];
   }
 });
-    const updatedResume = await Resume.findByIdAndUpdate( id,{$set: updates}, { new: true, runValidators: true});
+    const updateOperation = { $set: updates };
+
+    if (updates.isPublic === true) {
+      updateOperation.$set.publicSharingEnabledAt =
+        existingResume.publicSharingEnabledAt || new Date();
+    } else if (updates.isPublic === false) {
+      updateOperation.$unset = { publicSharingEnabledAt: 1 };
+    }
+
+    const updatedResume = await Resume.findByIdAndUpdate(
+      id,
+      updateOperation,
+      { new: true, runValidators: true }
+    );
 
     const shouldRegenerate = ["name","title","skills","summary","experience","education","projects","certifications"
     ].some(field => updates[field] !== undefined);
@@ -493,7 +522,7 @@ const getPublicResume = async (req, res) => {
       });
     }
 
-    if (!resume.isPublic) {
+    if (!resume.isPublic || !resume.publicSharingEnabledAt) {
       return res.status(403).json({
         success: false,
         message:
@@ -501,9 +530,25 @@ const getPublicResume = async (req, res) => {
       });
     }
 
+    const publicResume = {
+      name: resume.name,
+      title: resume.title,
+      location: resume.location,
+      linkedin: resume.linkedin,
+      github: resume.github,
+      summary: resume.summary,
+      aiSummary: resume.aiSummary,
+      skills: resume.skills,
+      experience: resume.experience,
+      education: resume.education,
+      projects: resume.projects,
+      certifications: resume.certifications,
+      profileImage: resume.profileImage
+    };
+
     res.json({
       success: true,
-      data: resume
+      data: publicResume
     });
 
   } catch (err) {

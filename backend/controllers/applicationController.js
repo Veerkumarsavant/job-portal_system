@@ -12,11 +12,15 @@ const applyJob = async (req, res) => {
     }
 
     const job = await Job.findById(jobId)
-      .select("createdBy title")
+      .select("createdBy title status")
       .lean();
 
     if (!job) {
       return res.status(404).json({ message: "Job not found" });
+    }
+
+    if (job.status === "closed") {
+      return res.status(400).json({ message: "This job is closed" });
     }
 
     const existing = await Application.findOne({
@@ -47,14 +51,14 @@ const applyJob = async (req, res) => {
       job: jobId
     };
 
-    io.to(job.createdBy.toString()).emit("newApplicant", payload);
-    io.to(`job_${jobId}`).emit("newApplicant", payload);
-    io.to(userId.toString()).emit("applicationSubmitted", {
-      jobId,
-      status: "applied"
-    });
-
-
+    if (io) {
+      io.to(job.createdBy.toString()).emit("newApplicant", payload);
+      io.to(`job_${jobId}`).emit("newApplicant", payload);
+      io.to(userId.toString()).emit("applicationSubmitted", {
+        jobId,
+        status: "applied"
+      });
+    }
 
     res.json(populated);
 
@@ -124,8 +128,10 @@ const updateApplicationStatus = async (req, res) => {
     if (
   ![
     "applied",
+    "reviewing",
     "shortlisted",
     "accepted",
+    "hired",
     "rejected"
   ].includes(status)
 ) {
@@ -159,7 +165,7 @@ const updateApplicationStatus = async (req, res) => {
     const updated = await Application.findByIdAndUpdate(
       id,
       { status },
-      { new: true }
+      { new: true, runValidators: true }
     )
       .populate("applicant", "name email avatar headline resume")
       .populate("job", "title createdBy")
@@ -176,11 +182,11 @@ const updateApplicationStatus = async (req, res) => {
     };
 
 
-    io.to(updated.applicant._id.toString()).emit("applicationStatusUpdated", payload);
-
-    io.to(updated.job.createdBy.toString()).emit("applicationStatusUpdated", payload);
-
-    io.to(`job_${updated.job._id}`).emit("applicationStatusUpdated", payload);
+    if (io) {
+      io.to(updated.applicant._id.toString()).emit("applicationStatusUpdated", payload);
+      io.to(updated.job.createdBy.toString()).emit("applicationStatusUpdated", payload);
+      io.to(`job_${updated.job._id}`).emit("applicationStatusUpdated", payload);
+    }
 
     res.json(updated);
 

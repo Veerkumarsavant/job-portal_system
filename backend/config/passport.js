@@ -57,6 +57,10 @@ clientSecret: process.env.GOOGLE_CLIENT_SECRET,
                 await user.save();
             }
 
+            if (user.status === "suspended") {
+                return done(null, false);
+            }
+
             return done(null, user);
 
         } catch (err) {

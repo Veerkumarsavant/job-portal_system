@@ -99,7 +99,10 @@ const errorHandler = (err, req, res, next) => {
     }
 
     // CORS errors
-    if (err.message === "Origin not allowed by CORS") {
+    if (
+        err.message === "Origin not allowed by CORS" ||
+        err.message === "Not allowed by CORS"
+    ) {
 
         statusCode = 403;
         message = "Cross-origin request not allowed";

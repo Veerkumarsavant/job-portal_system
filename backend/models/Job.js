@@ -1,33 +1,5 @@
 const mongoose = require("mongoose");
 
-const applicationSchema = new mongoose.Schema(
-  {
-    user: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      required: true
-    },
-
-    status: {
-      type: String,
-      enum: [
-        "applied",
-        "reviewing",
-        "shortlisted",
-        "rejected",
-        "hired"
-      ],
-      default: "applied"
-    },
-
-    appliedAt: {
-      type: Date,
-      default: Date.now
-    }
-  },
-  { _id: false }
-);
-
 const jobSchema = new mongoose.Schema(
   {
     title: {
@@ -109,7 +81,6 @@ const jobSchema = new mongoose.Schema(
       default: "active"
     },
 
-    applications: [applicationSchema]
   },
   {
     timestamps: true

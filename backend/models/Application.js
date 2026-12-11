@@ -20,8 +20,10 @@ status:{
   type:String,
   enum:[
     "applied",
+    "reviewing",
     "shortlisted",
     "accepted",
+    "hired",
     "rejected"
   ],
   default:"applied"

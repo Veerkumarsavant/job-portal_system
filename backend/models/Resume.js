@@ -147,7 +147,12 @@ const resumeSchema = new mongoose.Schema(
 
     isPublic: {
       type: Boolean,
-      default: true
+      default: false
+    },
+
+    publicSharingEnabledAt: {
+      type: Date,
+      default: undefined
     }
   },
   {

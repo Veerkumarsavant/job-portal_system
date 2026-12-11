@@ -50,8 +50,7 @@ const sendMessage = async (req, res) => {
     const io = req.app.get("io");
     if (io) {
       const room = getRoomId(sender, receiver);
-      io.to(room).emit("newMessage", message);
-      io.to(receiver.toString()).emit("newMessage", message);
+      io.to(room).to(receiver.toString()).emit("newMessage", message);
     }
 
     await notify(req, {
@@ -86,10 +85,11 @@ const sendImage = async (req, res) => {
       status: "sent"
     });
 
+    await message.populate("sender", "name");
     const io = req.app.get("io");
 
     if (io) {
-      io.to(roomId).emit("newMessage", message);
+      io.to(roomId).to(receiver.toString()).emit("newMessage", message);
     }
 
     res.json(message);
@@ -115,10 +115,11 @@ const sendVoice = async (req, res) => {
       status: "sent"
     });
 
+    await message.populate("sender", "name");
     const io = req.app.get("io");
 
     if (io) {
-      io.to(roomId).emit("newMessage", message);
+      io.to(roomId).to(receiver.toString()).emit("newMessage", message);
     }
 
     res.json(message);

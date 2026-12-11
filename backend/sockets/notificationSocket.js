@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
 const User = require("../models/User");
 
 module.exports = (io) => {
@@ -28,9 +29,13 @@ module.exports = (io) => {
             }
 
             const user = await User.findById(decoded.id)
-                .select("_id name email role isVerified");
+                .select("_id name email role isVerified status");
 
-            if (!user || !user.isVerified) {
+            if (
+                !user ||
+                !user.isVerified ||
+                user.status === "suspended"
+            ) {
                 return next(new Error("User not authorized"));
             }
 
@@ -58,6 +63,34 @@ module.exports = (io) => {
 
         // Join personal notification room
         socket.join(userId);
+
+        socket.on("joinChat", (data) => {
+            const otherUserId = data?.otherUserId;
+
+            if (
+                typeof otherUserId !== "string" ||
+                !mongoose.Types.ObjectId.isValid(otherUserId) ||
+                otherUserId === userId
+            ) {
+                return;
+            }
+
+            socket.join([userId, otherUserId].sort().join("_"));
+        });
+
+        socket.on("leaveChat", (data) => {
+            const otherUserId = data?.otherUserId;
+
+            if (
+                typeof otherUserId !== "string" ||
+                !mongoose.Types.ObjectId.isValid(otherUserId) ||
+                otherUserId === userId
+            ) {
+                return;
+            }
+
+            socket.leave([userId, otherUserId].sort().join("_"));
+        });
 
         // Confirm room connection
         socket.emit("socket:ready", {

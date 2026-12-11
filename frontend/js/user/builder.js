@@ -94,6 +94,7 @@
       _id: null, template: "modern",
       name: "", title: "", email: "", phone: "", location: "",
       linkedin: "", github: "", summary: "", skills: "",
+      isPublic: false,
       experience: [], education: [], projects: [], certifications: [],
     };
   }
@@ -121,6 +122,7 @@
       phone: str(src.phone), location: str(src.location),
       linkedin: str(src.linkedin), github: str(src.github),
       summary: str(src.summary), skills,
+      isPublic: src.isPublic === true,
       experience: list(src.experience, ["role", "company", "duration"]),
       education: list(src.education, ["degree", "college"]),
       projects: list(src.projects, ["name", "description"]),
@@ -318,12 +320,18 @@
       if (el) el.value = resumeData[dataKey] || "";
     }
     if ($("templateSelect")) $("templateSelect").value = resumeData.template;
+    if ($("publicResumeToggle")) {
+      $("publicResumeToggle").checked = resumeData.isPublic;
+    }
   }
 
   function collectFields() {
     for (const [dataKey, id] of Object.entries(FIELDS)) {
       const el = $(id);
       if (el) resumeData[dataKey] = el.value.trim();
+    }
+    if ($("publicResumeToggle")) {
+      resumeData.isPublic = $("publicResumeToggle").checked;
     }
   }
 
@@ -780,12 +788,18 @@
   }
 
   async function shareResume() {
-    if (!resumeData._id) {
-      collectFields();
-      await saveToServer();
+    collectFields();
+    if (!resumeData.isPublic) {
+      return showToast("Enable public sharing before copying a link.", "error");
     }
+    clearTimeout(serverTimer);
+    await saveToServer();
     if (!resumeData._id) return showToast("Save the resume first.", "error");
-    copyText(`${window.location.origin}/resume/${resumeData._id}`, "Share link copied");
+    if (unsaved) return showToast("Wait for the resume to finish saving, then try again.", "error");
+    copyText(
+      `${window.API}/resume/${resumeData._id}/public`,
+      "Share link copied"
+    );
   }
 
   async function duplicateResume() {
@@ -796,6 +810,7 @@
     await saveToServer();                             // make sure the original is stored first
     saveVersion();
     resumeData = { ...normalizeResume(JSON.parse(JSON.stringify(resumeData))), _id: null };
+    resumeData.isPublic = false;
     renderEverything();
     queueSave();                                      // POSTs the copy and stores its new id
     showToast("Duplicated. You are now editing the copy.", "success");
@@ -852,6 +867,7 @@
       resumeData.template = TEMPLATES.includes(e.target.value) ? e.target.value : "modern";
       commit();
     });
+    $("publicResumeToggle")?.addEventListener("change", commit);
 
     const on = (id, fn) => $(id)?.addEventListener("click", fn);
     on("rewriteBtn", draftSummary);
