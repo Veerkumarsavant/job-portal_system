@@ -68,6 +68,15 @@ module.exports = (io) => {
         // Join personal notification room
         socket.join(userId);
 
+        socket.on("joinProfile", (profileId) => {
+            if (
+                typeof profileId === "string" &&
+                profileId === userId
+            ) {
+                socket.join(`profile:${profileId}`);
+            }
+        });
+
         socket.on("joinChat", (data) => {
             const otherUserId = data?.otherUserId;
 

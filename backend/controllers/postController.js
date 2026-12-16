@@ -4,6 +4,37 @@ const notify = require("../utils/notify");
 const fs = require("fs");
 const path = require("path");
 
+const uploadRoot = path.resolve(__dirname, "../uploads");
+
+const existingUpload = (assetPath) => {
+  if (!assetPath || typeof assetPath !== "string") return "";
+  if (/^https?:\/\//i.test(assetPath)) return assetPath;
+
+  const normalized = assetPath.replace(/^\/+/, "");
+  if (!normalized.startsWith("uploads/")) return assetPath;
+
+  const localPath = path.resolve(
+    uploadRoot,
+    normalized.slice("uploads/".length)
+  );
+
+  return fs.existsSync(localPath) ? assetPath : "";
+};
+
+const resolveAuthorAvatar = (assetPath) => {
+  if (!assetPath || typeof assetPath !== "string") return false;
+  if (/^https?:\/\//i.test(assetPath)) return true;
+  if (assetPath === "/images/default-avatar.png") return true;
+
+  const normalized = assetPath.replace(/^\/+/, "");
+  if (!normalized.startsWith("uploads/")) return true;
+
+  return fs.existsSync(path.resolve(
+    uploadRoot,
+    normalized.slice("uploads/".length)
+  ));
+};
+
 function extractHashtags(text) {
   return text?.match(/#\w+/g)?.map(tag => tag.toLowerCase()) || [];
 }
@@ -77,7 +108,17 @@ const getFeed = async (req, res) => {
       .populate("author", "name avatar headline")
       .populate("comments.user", "name avatar");
 
-    res.json(posts);
+    res.json(posts.map(post => {
+      const result = post.toObject();
+      result.image = existingUpload(result.image);
+
+      if (result.author?.avatar &&
+          !resolveAuthorAvatar(result.author.avatar)) {
+        result.author.avatar = "/images/default-avatar.png";
+      }
+
+      return result;
+    }));
 
   } catch (err) {
     console.error(err);

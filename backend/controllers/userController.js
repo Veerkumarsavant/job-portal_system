@@ -3,6 +3,26 @@ const Notification = require("../models/Notification");
 const ProfileView = require("../models/profileView");
 const notify = require("../utils/notify");
 const mongoose = require("mongoose");
+const fs = require("fs");
+const path = require("path");
+
+const UPLOAD_ROOT = path.resolve(__dirname, "../uploads");
+
+const resolveLocalUpload = (assetPath) => {
+  if (!assetPath || typeof assetPath !== "string") {
+    return null;
+  }
+  if (/^https?:\/\//i.test(assetPath)) {
+    return assetPath;
+  }
+
+  const normalized = assetPath.replace(/^\/+/, "");
+  const localPath = normalized.startsWith("uploads/")
+    ? path.resolve(UPLOAD_ROOT, normalized.slice("uploads/".length))
+    : path.resolve(UPLOAD_ROOT, normalized.replace(/^resumes\//, "resumes/"));
+
+  return fs.existsSync(localPath) ? assetPath : null;
+};
 
 const viewProfile = async (req, res) => {
   try {
@@ -189,6 +209,14 @@ const getMe = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
+    if (user.avatar && !resolveLocalUpload(user.avatar) &&
+        user.avatar !== "/images/default-avatar.png") {
+      user.avatar = "/images/default-avatar.png";
+    }
+    if (user.cover && !resolveLocalUpload(user.cover)) {
+      user.cover = "/images/default-cover.jpg";
+    }
+
     user.connectionsCount = user.connections?.length || 0;
     user.visitorsCount = user.visitors?.length || 0;
 
@@ -281,6 +309,14 @@ const getUser = async (req, res) => {
 
     if (!user) {
       return res.status(404).json({ message: "User not found" });
+    }
+
+    if (user.avatar && !resolveLocalUpload(user.avatar) &&
+        user.avatar !== "/images/default-avatar.png") {
+      user.avatar = "/images/default-avatar.png";
+    }
+    if (user.cover && !resolveLocalUpload(user.cover)) {
+      user.cover = "/images/default-cover.jpg";
     }
 
     user.followersCount = user.followers?.length || 0;

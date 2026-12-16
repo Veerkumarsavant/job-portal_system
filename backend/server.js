@@ -116,10 +116,39 @@ uploadFolders.forEach(folder => {
 
 // Static upload serving
 app.use("/uploads", express.static(uploadDir, {
-    fallthrough: false,
+    fallthrough: true,
     index: false,
     maxAge: "1d"
 }));
+
+// Persistent uploads can disappear on ephemeral hosts. Never return a broken
+// upload URL; serve the matching local default instead.
+app.use("/uploads", (req, res, next) => {
+    const requestPath = req.path.replace(/^\/+/, "");
+    const folder = requestPath.split("/")[0];
+
+    const fallbackByFolder = {
+        avatars: "../frontend/images/default-avatar.png",
+        covers: "../frontend/images/default-cover.jpg",
+        posts: "../frontend/images/default-cover.jpg",
+        logos: "../frontend/images/default-cover.jpg",
+        resumes: null,
+        voices: null
+    };
+
+    const relativeFallback = fallbackByFolder[folder];
+    if (!relativeFallback) {
+        return next();
+    }
+
+    const fallbackPath = path.resolve(__dirname, relativeFallback);
+    if (!fs.existsSync(fallbackPath)) {
+        return next();
+    }
+
+    res.setHeader("Cache-Control", "no-cache");
+    return res.sendFile(fallbackPath);
+});
 
 // Resume files
 app.use("/resumes", express.static(
