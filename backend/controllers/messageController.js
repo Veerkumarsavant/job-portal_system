@@ -5,6 +5,22 @@ const getRoomId = (user1, user2) => {
   return [user1, user2].sort().join("_");
 };
 
+const normalizeAttachmentPath = (attachmentPath) => {
+  if (
+    typeof attachmentPath !== "string" ||
+    !attachmentPath.startsWith("/uploads/")
+  ) {
+    return attachmentPath;
+  }
+
+  const relativePath = attachmentPath.replace(/^\/uploads\/+/, "");
+  if (relativePath.includes("/")) {
+    return attachmentPath;
+  }
+
+  return `/uploads/posts/${relativePath}`;
+};
+
 const getMessages = async (req, res) => {
   try {
     const userId = req.user.id;
@@ -16,7 +32,20 @@ const getMessages = async (req, res) => {
       .sort({ createdAt: 1 })
       .populate("sender", "name");
 
-    res.json(messages);
+    res.json(messages.map(message => {
+      const result = message.toObject();
+      result.attachments = (result.attachments || [])
+        .map(normalizeAttachmentPath);
+
+      if (
+        result.attachments.length &&
+        /\.(png|jpe?g|gif|webp)$/i.test(result.attachments[0])
+      ) {
+        result.image = result.attachments[0];
+      }
+
+      return result;
+    }));
 
   } catch (err) {
     console.error(err);

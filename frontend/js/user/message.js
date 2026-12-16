@@ -364,7 +364,13 @@ function getMessageImage(message) {
 function getAttachmentUrl(path) {
   if (!path) return "";
   if (/^https?:\/\//i.test(path)) return path;
-  return `${window.location.origin}/${String(path).replace(/^\/+/, "")}`;
+
+  let normalized = String(path).replace(/^\/+/, "");
+  if (/^uploads\/[^/]+\.[^/]+$/i.test(normalized)) {
+    normalized = `uploads/posts/${normalized.slice("uploads/".length)}`;
+  }
+
+  return `${window.location.origin}/${normalized}`;
 }
 
 function renderChatMessage(message, type) {

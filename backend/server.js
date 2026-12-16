@@ -127,6 +127,15 @@ app.use("/uploads", (req, res, next) => {
     const requestPath = req.path.replace(/^\/+/, "");
     const folder = requestPath.split("/")[0];
 
+    // Backward compatibility: older message records used /uploads/<filename>.
+    if (!requestPath.includes("/")) {
+        const legacyPostPath = path.join(uploadDir, "posts", requestPath);
+        if (fs.existsSync(legacyPostPath)) {
+            res.setHeader("Cache-Control", "1d");
+            return res.sendFile(legacyPostPath);
+        }
+    }
+
     const fallbackByFolder = {
         avatars: "../frontend/images/default-avatar.png",
         covers: "../frontend/images/default-cover.jpg",
