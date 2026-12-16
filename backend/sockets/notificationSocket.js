@@ -3,6 +3,12 @@ const mongoose = require("mongoose");
 const User = require("../models/User");
 
 module.exports = (io) => {
+    const onlineUsers = new Map();
+
+    const emitOnlineUsers = () => {
+        io.emit("onlineUsers", Array.from(onlineUsers.keys()));
+    };
+
     io.use(async (socket, next) => {
         try {
             const token = socket.handshake.auth?.token;
@@ -45,6 +51,7 @@ module.exports = (io) => {
 
             socket.userId = user._id.toString();
             socket.user = user;
+            socket.data.userId = socket.userId;
 
             next();
 
@@ -67,6 +74,12 @@ module.exports = (io) => {
 
         // Join personal notification room
         socket.join(userId);
+
+        if (!onlineUsers.has(userId)) {
+            onlineUsers.set(userId, new Set());
+        }
+        onlineUsers.get(userId).add(socket.id);
+        emitOnlineUsers();
 
         socket.on("joinProfile", (profileId) => {
             if (
@@ -131,6 +144,17 @@ module.exports = (io) => {
         });
 
         socket.on("disconnect", (reason) => {
+            const sockets =
+                onlineUsers.get(userId);
+
+            if (sockets) {
+                sockets.delete(socket.id);
+                if (sockets.size === 0) {
+                    onlineUsers.delete(userId);
+                }
+            }
+            emitOnlineUsers();
+
             console.log(
                 "🔴 Socket disconnected:",
                 userId,

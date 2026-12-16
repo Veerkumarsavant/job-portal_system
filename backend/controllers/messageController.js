@@ -72,16 +72,21 @@ const sendMessage = async (req, res) => {
 
 const sendImage = async (req, res) => {
   try {
+    if (!req.file) {
+      return res.status(400).json({ message: "Image upload is required" });
+    }
+
     const sender = req.user.id;
     const receiver = req.params.userId;
 
     const roomId = getRoomId(sender, receiver);
+    const attachmentPath = `/uploads/posts/${req.file.filename}`;
 
     const message = await Message.create({
       sender,
       receiver,
       roomId,
-      attachments: [`/uploads/${req.file.filename}`],
+      attachments: [attachmentPath],
       status: "sent"
     });
 
@@ -92,7 +97,10 @@ const sendImage = async (req, res) => {
       io.to(roomId).to(receiver.toString()).emit("newMessage", message);
     }
 
-    res.json(message);
+    res.json({
+      ...message.toObject(),
+      image: attachmentPath
+    });
 
   } catch (err) {
     console.error(err);
@@ -102,16 +110,21 @@ const sendImage = async (req, res) => {
 
 const sendVoice = async (req, res) => {
   try {
+    if (!req.file) {
+      return res.status(400).json({ message: "Voice upload is required" });
+    }
+
     const sender = req.user.id;
     const receiver = req.params.userId;
 
     const roomId = getRoomId(sender, receiver);
+    const attachmentPath = `/uploads/voices/${req.file.filename}`;
 
     const message = await Message.create({
       sender,
       receiver,
       roomId,
-      attachments: [`/uploads/${req.file.filename}`],
+      attachments: [attachmentPath],
       status: "sent"
     });
 
@@ -122,7 +135,10 @@ const sendVoice = async (req, res) => {
       io.to(roomId).to(receiver.toString()).emit("newMessage", message);
     }
 
-    res.json(message);
+    res.json({
+      ...message.toObject(),
+      voice: attachmentPath
+    });
 
   } catch (err) {
     console.error(err);

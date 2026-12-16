@@ -361,6 +361,12 @@ function getMessageImage(message) {
   );
 }
 
+function getAttachmentUrl(path) {
+  if (!path) return "";
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${window.location.origin}/${String(path).replace(/^\/+/, "")}`;
+}
+
 function renderChatMessage(message, type) {
   const image = getMessageImage(message);
   if (image) {
@@ -424,11 +430,9 @@ function appendImageMessage(image, type) {
 
   const msg = document.createElement("div");
   msg.className = `message ${type}`;
+  const imageUrl = getAttachmentUrl(image);
   msg.innerHTML = `
-    <img loading='lazy' src="${image && image.startsWith("http")
-      ? image
-      : API + image
-    }"
+    <img loading='lazy' src="${escapeHTML(imageUrl)}"
       class="chat-image"
       alt="Image">
 
@@ -447,7 +451,6 @@ function appendImageMessage(image, type) {
 
   container.appendChild(msg);
   msg.querySelector("img").onclick = () => {
-    const imageUrl = image && image.startsWith("http") ? image : API + image;
     const newTab = window.open(imageUrl, "_blank", "noopener,noreferrer");
 
     if (newTab) {
@@ -543,7 +546,7 @@ document.getElementById("imageUpload").addEventListener("change", async function
 
     }
 
-    appendImageMessage(data.image, "outgoing");
+    appendImageMessage(data.image || data.attachments?.[0], "outgoing");
 
     const preview = document.querySelector(`[data-userid="${activeChatUser}"] .conv-message`);
 
