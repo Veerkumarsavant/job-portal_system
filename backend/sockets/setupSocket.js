@@ -9,7 +9,10 @@ const setupSocket = (io) => {
 
       if (!token) return next(new Error("No token"));
 
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const decoded = jwt.verify(
+        token,
+        process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET
+      );
 
       const user = await User.findById(decoded.id).select("_id name");
 

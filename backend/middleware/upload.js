@@ -116,11 +116,47 @@ const voiceUpload = multer({
   }
 });
 
+const videoDir = path.join(__dirname, "../uploads/videos");
+
+ensureDir(videoDir);
+
+const videoUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      cb(null, videoDir);
+    },
+
+    filename: (req, file, cb) => {
+      cb(null, generateName(file));
+    }
+  }),
+
+  fileFilter: (req, file, cb) => {
+    const allowed = [
+      "video/mp4",
+      "video/webm",
+      "video/quicktime"
+    ];
+
+    if (allowed.includes(file.mimetype)) {
+      return cb(null, true);
+    }
+
+    cb(new Error("Unsupported video format"));
+  },
+
+  limits: {
+    fileSize: 50 * 1024 * 1024
+  }
+});
+
 module.exports = {
   avatarUpload,
   coverUpload,
   logoUpload,
   resumeUpload,
   postUpload,
-  voiceUpload
+  voiceUpload,
+  videoUpload
 };
+

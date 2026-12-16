@@ -1,5 +1,5 @@
 const path = require("path");
-
+const fs = require("fs");
 // Load environment variables
 const envPath = path.join(__dirname, ".env");
 require("dotenv").config({ path: envPath });
@@ -94,19 +94,43 @@ app.use("/api", (req, res, next) => {
 // Logging
 app.use(morgan("dev"));
 
+// Upload directory
+const uploadDir = path.resolve(__dirname, "uploads");
+
+const uploadFolders = [
+    "avatars",
+    "posts",
+    "covers",
+    "resumes",
+    "voices",
+    "logos"
+];
+
+uploadFolders.forEach(folder => {
+    const folderPath = path.join(uploadDir, folder);
+
+    fs.mkdirSync(folderPath, {
+        recursive: true
+    });
+});
+
+// Static upload serving
+app.use("/uploads", express.static(uploadDir, {
+    fallthrough: false,
+    index: false,
+    maxAge: "1d"
+}));
+
+// Resume files
+app.use("/resumes", express.static(
+    path.join(uploadDir, "resumes")
+));
+
 // Frontend static files
 app.use(express.static(
     path.join(__dirname, "../frontend")
 ));
 
-// Uploaded files
-app.use("/uploads", express.static(
-    path.join(__dirname, "uploads")
-));
-
-app.use("/resumes", express.static(
-    path.join(__dirname, "uploads/resumes")
-));
 
 // API routes
 app.use("/api/auth", authRoutes);
@@ -130,6 +154,38 @@ app.get("/api/health", (req, res) => {
         status: "ok",
         service: "ProConnect API"
     });
+});
+
+app.get("/api/debug/uploads", (req, res) => {
+
+    const uploadDir = path.join(__dirname, "uploads");
+
+    const folders = [
+        "avatars",
+        "posts",
+        "covers",
+        "resumes",
+        "voices",
+        "logos"
+    ];
+
+    const result = {};
+
+    folders.forEach(folder => {
+
+        const folderPath = path.join(uploadDir, folder);
+
+        result[folder] = {
+            exists: fs.existsSync(folderPath),
+
+            files: fs.existsSync(folderPath)
+                ? fs.readdirSync(folderPath).length
+                : 0
+        };
+
+    });
+
+    res.json(result);
 });
 
 // Error handler
@@ -189,39 +245,4 @@ mongoose.connect(MONGO_URI, {
     );
 
     process.exit(1);
-});
-
-
-const fs = require("fs");
-
-app.get("/api/debug/uploads", (req, res) => {
-
-    const uploadDir = path.join(__dirname, "uploads");
-
-    const folders = [
-        "avatars",
-        "posts",
-        "covers",
-        "resumes",
-        "voices",
-        "logos"
-    ];
-
-    const result = {};
-
-    folders.forEach(folder => {
-
-        const folderPath = path.join(uploadDir, folder);
-
-        result[folder] = {
-            exists: fs.existsSync(folderPath),
-
-            files: fs.existsSync(folderPath)
-                ? fs.readdirSync(folderPath).length
-                : 0
-        };
-
-    });
-
-    res.json(result);
 });

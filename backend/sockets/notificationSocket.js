@@ -11,14 +11,18 @@ module.exports = (io) => {
                 return next(new Error("Authentication token missing"));
             }
 
-            if (!process.env.JWT_ACCESS_SECRET) {
-                console.error("JWT_ACCESS_SECRET is missing");
+            const accessSecret =
+                process.env.JWT_ACCESS_SECRET ||
+                process.env.JWT_SECRET;
+
+            if (!accessSecret) {
+                console.error("JWT_ACCESS_SECRET or JWT_SECRET is missing");
                 return next(new Error("Authentication configuration error"));
             }
 
             const decoded = jwt.verify(
                 token,
-                process.env.JWT_ACCESS_SECRET
+                accessSecret
             );
 
             if (

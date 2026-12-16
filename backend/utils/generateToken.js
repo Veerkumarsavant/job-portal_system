@@ -7,7 +7,7 @@ exports.generateAccessToken = (user) => {
             role: user.role,
             type: "access"
         },
-        process.env.JWT_ACCESS_SECRET,
+        process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET,
         {
             expiresIn: "15m"
         }
@@ -20,7 +20,7 @@ exports.generateRefreshToken = (user) => {
             id: user._id,
             type: "refresh"
         },
-        process.env.JWT_REFRESH_SECRET,
+        process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET,
         {
             expiresIn: "7d"
         }

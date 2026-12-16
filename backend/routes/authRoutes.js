@@ -63,7 +63,7 @@ router.post("/refresh", async (req, res) => {
 
         const decoded = jwt.verify(
             token,
-            process.env.JWT_REFRESH_SECRET
+            process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET
         );
 
         if (decoded.type !== "refresh" || !decoded.id) {
@@ -156,7 +156,7 @@ router.post("/logout", async (req, res) => {
             try {
                 const decoded = jwt.verify(
                     token,
-                    process.env.JWT_REFRESH_SECRET
+                    process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET
                 );
 
                 await User.findByIdAndUpdate(decoded.id, {
