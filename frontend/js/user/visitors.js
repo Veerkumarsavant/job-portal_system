@@ -1,4 +1,6 @@
-const API = "http://localhost:5000/api";
+const API = window.PROCONNECT_CONFIG?.API_BASE_URL || (["localhost", "127.0.0.1"].includes(window.location.hostname)
+  ? "http://localhost:5000/api"
+  : `${window.location.origin}/api`);
 const token = localStorage.getItem("accessToken");
 
 if (!token) {
@@ -10,7 +12,7 @@ const emptyState = document.getElementById("emptyState");
 const logoutBtn = document.getElementById("logoutBtn");
 const notifCountEl = document.getElementById("notifCount");
 
-const socket = io("http://localhost:5000");
+const socket = io(API.replace(/\/api\/?$/, ""));
 
 let notificationCount = 0;
 

@@ -13,7 +13,7 @@
     if (window.PROCONNECT_AUTH_INITIALIZED) return;
     window.PROCONNECT_AUTH_INITIALIZED = true;
 
-    const LOGIN_URL = "/pages/login.html";
+    const LOGIN_URL = "/auth/login.html";
 
     // Normalize role
     function normalizeRole(user) {

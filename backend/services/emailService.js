@@ -1,16 +1,12 @@
 const { Resend } = require("resend");
 
-if (!process.env.RESEND_API_KEY) {
-    console.error("❌ RESEND_API_KEY is missing");
-}
-
-const resend = new Resend(
-    process.env.RESEND_API_KEY
-);
+const resend = process.env.RESEND_API_KEY
+    ? new Resend(process.env.RESEND_API_KEY)
+    : null;
 
 exports.sendEmail = async ({ to, subject, html }) => {
     try {
-        if (!process.env.RESEND_API_KEY) {
+        if (!resend) {
             throw new Error("RESEND_API_KEY is missing");
         }
 

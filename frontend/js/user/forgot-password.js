@@ -1,4 +1,4 @@
-const API_BASE = "http://localhost:5000/api/auth";
+const API_BASE = `${(window.PROCONNECT_CONFIG?.API_BASE_URL || (["localhost", "127.0.0.1"].includes(window.location.hostname) ? "http://localhost:5000/api" : `${window.location.origin}/api`)).replace(/\/+$/, "")}/auth`;
 const API_URL = `${API_BASE}/forgot-password`;
 const form = document.getElementById("forgotForm");
 const emailInput = document.getElementById("email");

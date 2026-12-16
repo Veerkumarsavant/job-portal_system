@@ -46,7 +46,7 @@
         const token = getToken();
 
         if (!token) {
-            window.location.replace("/pages/login.html");
+            window.location.replace("/auth/login.html");
             return false;
         }
 

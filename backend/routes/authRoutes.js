@@ -21,9 +21,20 @@ router.get("/recruiter",protect,allowRoles("recruiter"),
   }
 );
 
-router.get("/google",passport.authenticate("google", {scope: ["profile", "email"]}));
+router.get("/google", (req, res, next) => {
+    if (!passport.googleOAuthEnabled) {
+        return res.status(503).json({ message: "Google sign-in is not configured." });
+    }
+    return passport.authenticate("google", { scope: ["profile", "email"] })(req, res, next);
+});
 
 router.get("/google/callback",
+    (req, res, next) => {
+        if (!passport.googleOAuthEnabled) {
+            return res.status(503).json({ message: "Google sign-in is not configured." });
+        }
+        return next();
+    },
     passport.authenticate("google", {
         session: false,
         failureRedirect: "/auth/login.html"

@@ -172,6 +172,8 @@ RESEND_API_KEY=your_resend_api_key
 EMAIL_FROM=your_verified_sender_address
 ```
 
+You can copy `backend/.env.example` as a starting point. MongoDB and the three JWT secrets are required. Email delivery, AI resume analysis, Google sign-in, Redis caching, and SMS use optional credentials; those features stay unavailable until configured. If you host the frontend separately, set `CLIENT_URL` to its public URL for email links and `FRONTEND_URL` to that same origin for API and socket connections.
+
 ---
 
 ### Existing database upgrade

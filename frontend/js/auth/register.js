@@ -10,7 +10,11 @@ form.addEventListener("submit", async (e) => {
 
  try{
 
-  const res = await fetch("http://localhost:5000/api/auth/register",{
+  const apiBase = (window.PROCONNECT_CONFIG?.API_BASE_URL ||
+    (["localhost", "127.0.0.1"].includes(window.location.hostname)
+      ? "http://localhost:5000/api"
+      : `${window.location.origin}/api`)).replace(/\/+$/, "");
+  const res = await fetch(`${apiBase}/auth/register`,{
    method:"POST",
    headers:{
     "Content-Type":"application/json"

@@ -19,7 +19,10 @@ async function apiFetch(endpoint) {
   try {
     const token = localStorage.getItem("accessToken");
 
-    const res = await fetch(`http://localhost:5000/api${endpoint}`, {
+    const apiBase = window.PROCONNECT_CONFIG?.API_BASE_URL || (["localhost", "127.0.0.1"].includes(window.location.hostname)
+      ? "http://localhost:5000/api"
+      : `${window.location.origin}/api`);
+    const res = await fetch(`${apiBase}${endpoint}`, {
       headers: {
         Authorization: `Bearer ${token}`
       }

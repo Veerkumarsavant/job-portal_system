@@ -192,7 +192,9 @@ function clearForm() {
 
 
 
-const API = "http://localhost:5000/api";
+const API = window.PROCONNECT_CONFIG?.API_BASE_URL || (["localhost", "127.0.0.1"].includes(window.location.hostname)
+  ? "http://localhost:5000/api"
+  : `${window.location.origin}/api`);
 const token = localStorage.getItem("token");
 const jobList = document.getElementById("jobList");
 const jobCount = document.getElementById("jobCount");

@@ -19,6 +19,7 @@ const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
 const postRoutes = require("./routes/postRoutes");
 const jobRoutes = require("./routes/jobRoutes");
+const feedRoutes = require("./routes/feedRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const connectionRoutes = require("./routes/connectionRoutes");
@@ -40,8 +41,9 @@ const allowedOrigins = [
     "https://job-portal-system-y666.onrender.com"
 ];
 
-if (process.env.FRONTEND_URL) {
-    const frontendOrigin = process.env.FRONTEND_URL
+const configuredFrontendUrl = process.env.FRONTEND_URL || process.env.CLIENT_URL;
+if (configuredFrontendUrl) {
+    const frontendOrigin = configuredFrontendUrl
         .trim()
         .replace(/\/$/, "");
 
@@ -175,6 +177,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/posts", postRoutes);
 app.use("/api/jobs", jobRoutes);
+app.use("/api", feedRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/connections", connectionRoutes);

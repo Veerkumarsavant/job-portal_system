@@ -109,12 +109,11 @@
     function redirectToLogin() {
 
         const loginPaths = [
-            "/pages/login.html",
             "/auth/login.html"
         ];
 
         if (!loginPaths.includes(window.location.pathname)) {
-            window.location.replace("/pages/login.html");
+            window.location.replace("/auth/login.html");
         }
     }
 

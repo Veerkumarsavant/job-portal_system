@@ -5,7 +5,7 @@ const openai = require("../config/openai");
 
 const generateAIAnalysis = async (resume) => {
   try {
-    if (!process.env.OPENAI_API_KEY) {
+    if (!openai) {
       return null;
     }
 

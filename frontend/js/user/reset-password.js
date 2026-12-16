@@ -1,4 +1,4 @@
-const API = "http://localhost:5000/api/auth";
+const API = `${(window.PROCONNECT_CONFIG?.API_BASE_URL || (["localhost", "127.0.0.1"].includes(window.location.hostname) ? "http://localhost:5000/api" : `${window.location.origin}/api`)).replace(/\/+$/, "")}/auth`;
 const form = document.getElementById("resetForm");
 const passwordInput = document.getElementById("password");
 const confirmInput = document.getElementById("confirmPassword");

@@ -1,6 +1,6 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
-const { addUser, removeUser } = require("../utils/socketStore");
+const { addUser, removeUser } = require("./socketStore");
 
 const setupSocket = (io) => {
   io.use(async (socket, next) => {

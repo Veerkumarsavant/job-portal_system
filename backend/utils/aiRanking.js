@@ -1,15 +1,15 @@
-import { buildVocabulary, tfidfVector, cosineSimilarity } from "./textVectorizer.js";
+const { buildVocabulary, tfidfVector, cosineSimilarity } = require("./textVectorizer");
 
-export function rankCandidates(jobDescription, resumes) {
+function rankCandidates(jobDescription, resumes) {
+  const docs = [jobDescription, ...resumes.map((resume) => resume.summary || "")];
+  const vocabulary = buildVocabulary(docs);
+  const jobVector = tfidfVector(jobDescription, vocabulary, docs);
 
-  const docs = [jobDescription, ...resumes.map(r => r.summary)];
-  const vocab = buildVocabulary(docs);
-
-  const jobVector = tfidfVector(jobDescription, vocab, docs);
-
-  return resumes.map(resume => {
-    const resumeVector = tfidfVector(resume.summary, vocab, docs);
+  return resumes.map((resume) => {
+    const resumeVector = tfidfVector(resume.summary || "", vocabulary, docs);
     const score = cosineSimilarity(jobVector, resumeVector);
-    return { ...resume._doc, aiScore: score };
+    return { ...resume._doc, aiScore: Number.isFinite(score) ? score : 0 };
   }).sort((a, b) => b.aiScore - a.aiScore);
 }
+
+module.exports = { rankCandidates };

@@ -6,7 +6,8 @@ let socket;
 
 function initSocket(userId){
 
- socket = io("http://localhost:5000",{
+ const socketOrigin = (window.PROCONNECT_CONFIG?.API_BASE_URL || (["localhost", "127.0.0.1"].includes(window.location.hostname) ? "http://localhost:5000/api" : `${window.location.origin}/api`)).replace(/\/api\/?$/, "");
+ socket = io(socketOrigin,{
   transports:["websocket"],
   reconnection:true
  });
