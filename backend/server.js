@@ -13,6 +13,7 @@ const helmet = require("helmet");
 const compression = require("compression");
 const { Server } = require("socket.io");
 const notificationSocket = require("./sockets/notificationSocket");
+const { protect, authorize } = require("./middleware/authMiddleware");
 require("./config/passport");
 const errorHandler = require("./utils/errorHandler");
 const authRoutes = require("./routes/authRoutes");
@@ -197,7 +198,7 @@ app.get("/api/health", (req, res) => {
     });
 });
 
-app.get("/api/debug/uploads", (req, res) => {
+app.get("/api/debug/uploads", protect, authorize("admin"), (req, res) => {
 
     const uploadDir = path.join(__dirname, "uploads");
 
